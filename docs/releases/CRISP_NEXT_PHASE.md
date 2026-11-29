@@ -1,6 +1,6 @@
 # CRISP next phase
 
-This work starts after MVP 1.0 is the verified production release. It is not part of MVP 1.0.
+MVP 1.0 is live. The verified baseline is tag `crisp-mvp-v1.0.0` at `011ebda6539bdaadb9bbe4543235f1d49c8679c8`. Future work branches from that tag. This document is not part of the tagged application commit.
 
 CRISP remains the existing CCE application. Extend `content_production_jobs` and the current approval gates. Do not add a second content production engine. Do not add a third job runner. `workflow_jobs` stays the queue it already is.
 

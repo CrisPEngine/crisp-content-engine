@@ -1,6 +1,10 @@
 # CRISP MVP 1.0
 
-Release date: 29 November 2026 (Asia/Dubai). Production deployment is waiting for approval. This document describes the release candidate on `feature/crisp-command-ui-overhaul`. The functional commit is `04fccadb3d86a3fabd774b0848925f499e64c9ac`. The pull request head is the candidate to preview. Do not treat a preview URL as production.
+Release date: 29 November 2026 (Asia/Dubai). This release is live.
+
+The verified production application commit is `011ebda6539bdaadb9bbe4543235f1d49c8679c8`, tag `crisp-mvp-v1.0.0`. That commit is the merge of pull request 108. The approved release candidate inside it is `984b0b5a23ae2cb50dedba8420d00302ccc5ae40`. Production deployment `8150396606` completed at 11:44 PM Asia/Dubai. The public URL is https://app.crispdigital.io.
+
+This documentation update is a later commit. It is not the tagged application commit.
 
 ## Product positioning
 
@@ -86,32 +90,33 @@ Live integration tests that need external services stay skipped: `liveActivate`,
 
 ## Performance
 
-Measured on the local development server during release preparation. Cold figures include compile. Production will be faster. Remaining work is listed in the next-phase note only where it is still a loading issue; the next phase itself is product work, not a performance project.
+Two measurements, taken on 29 November 2026, Asia/Dubai. The first is the local development server and includes compile time. The second is https://app.crispdigital.io after deployment `8150396606`, signed in, from document navigation timing. A reload is a second full document load.
 
-Local development server, 29 November 2026, Asia/Dubai. Document navigation time, then a reload. These are development timings, including compile, and are not production claims.
+| Screen | Local first load | Local reload | Production first load | Production reload |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 2.9s | 2.4s | 3.7s | 3.3s |
+| Inbox | 1.7s | 0.2s | 0.6s | 0.4s |
+| Workflows | 1.1s | 0.3s | 0.6s | 0.3s |
+| Agents | 1.3s | 0.4s | 0.7s | 0.7s |
+| Brand Brain | 0.6s | 0.5s | 0.6s | 0.5s |
+| Research | 2.7s | 0.7s | 0.5s | 0.4s |
+| Content overview | 1.3s | 0.7s | 1.0s | 0.3s |
+| Articles | 2.3s | 0.3s | 0.6s | 0.3s |
+| Campaigns | 2.3s | 0.4s | 0.9s | 0.3s |
+| Settings | 1.6s | 0.2s | 0.5s | 0.1s |
 
-| Screen | First load | Reload |
-| --- | --- | --- |
-| Home | 2.9s | 2.4s |
-| Inbox | 1.7s | 0.2s |
-| Workflows | 1.1s | 0.3s |
-| Agents | 1.3s | 0.4s |
-| Brand Brain | 0.6s | 0.5s |
-| Research | 2.7s | 0.7s |
-| Content overview | 1.3s | 0.7s |
-| Articles | 2.3s | 0.3s |
-| Campaigns | 2.3s | 0.4s |
-| Settings | 1.6s | 0.2s |
-
-Home, Inbox, and Workflows were still showing their loading skeleton 0.6s after the document loaded. That skeleton is intentional. The wait is the brand lookup, then campaigns and articles. No cross-account cache was added to hide it. Production should be faster because it does not compile on request. The remaining opportunity is to shorten that data wait without storing another account's workspace in the browser.
+Home is the slowest production document load. The loading skeleton stays until the brand lookup, then campaigns and articles, return. No cross-account cache was added. Shortening that wait without storing another account's workspace is remaining work.
 
 ## Deployment
 
-- Production commit before this release: `a22094ee1c5c3bb1dc373508612b3ed933d5c291` (merge of pull request 107, 26 November 2026, 11:33 PM Asia/Dubai).
-- Production deployment at that commit: GitHub deployment `8094358180`.
-- This branch contains every commit on `main`. `main` has no commits that are missing here.
-- Preview: the Vercel preview for the release candidate, created by the existing GitHub integration. Do not create a new Vercel project.
-- Do not merge or deploy until the release is approved.
+- Pull request: https://github.com/CrisPEngine/crisp-content-engine/pull/108, merged 11:42 PM Asia/Dubai, 29 November 2026.
+- Production application commit: `011ebda6539bdaadb9bbe4543235f1d49c8679c8`.
+- Tag: `crisp-mvp-v1.0.0`.
+- GitHub release: https://github.com/CrisPEngine/crisp-content-engine/releases/tag/crisp-mvp-v1.0.0.
+- Production deployment: `8150396606`, success, 11:44 PM Asia/Dubai.
+- Production URL: https://app.crispdigital.io.
+- Preview that was accepted: https://crisp-content-engine-hrr1ns64c-chris-projects-2d550b76.vercel.app, deployment `8150144389`, commit `984b0b5a23ae2cb50dedba8420d00302ccc5ae40`.
+- Previous production, kept for rollback: deployment `8094358180`, commit `a22094ee1c5c3bb1dc373508612b3ed933d5c291`.
 
 ## Rollback
 
