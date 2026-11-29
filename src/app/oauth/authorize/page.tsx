@@ -40,7 +40,7 @@ function ConsentForm() {
 	return (
 		<div className="mx-auto max-w-xl p-6">
 			<div className="card p-6 space-y-4">
-				<h1 className="text-2xl font-semibold">Connect an AI assistant to CCE</h1>
+				<h1 className="text-2xl font-semibold">Connect an AI assistant to CRISP</h1>
 				<p className="text-text-soft">The assistant can operate the brands you choose. It cannot approve, publish, or activate advertising.</p>
 				<ul className="text-sm space-y-1">
 					<li>Read brand intelligence</li>

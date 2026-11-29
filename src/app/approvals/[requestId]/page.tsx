@@ -60,7 +60,7 @@ export default async function ApprovalByIdPage({
 		return (
 			<main className="mx-auto max-w-lg px-4 py-8">
 				<h1 className="text-2xl font-semibold">Sign in to approve</h1>
-				<p className="mt-3 text-text-soft">This approval has to be confirmed by the CCE account that owns the brand.</p>
+				<p className="mt-3 text-text-soft">This approval has to be confirmed by the CRISP account that owns the brand.</p>
 				<a
 					className="mt-6 inline-flex min-h-12 items-center rounded-xl2 bg-primary px-4 text-white"
 					href={`/sign-in?redirect_to=${encodeURIComponent(`/approvals/${requestId}`)}`}

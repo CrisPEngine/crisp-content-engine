@@ -65,7 +65,7 @@ export default async function ConnectionsPage({
 			<header className="space-y-2">
 				<h1 className="text-3xl font-semibold">Connections</h1>
 				<p className="text-text-dim">
-					Connect the channels you want CCE to use for approved and scheduled content.
+					Connect the channels you want CRISP to use for approved and scheduled content.
 				</p>
 			</header>
 

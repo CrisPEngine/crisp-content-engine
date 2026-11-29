@@ -22,6 +22,7 @@ import { findingGroup, findingTitle, passageAnchor, stageTone, workspaceStageFro
 import type { ArticleRecord, ArticleRevisionRef } from '@/lib/articles/types';
 import { MetadataProposalPanel } from '@/components/articles/MetadataProposalPanel';
 import { contentRevisionApproved, draftNextAction, improvementJourney, localStatusLabel } from '@/lib/articles/publishedBaseline';
+import { ArticleCommandBar } from '@/components/articles/ArticleCommandBar';
 
 type ArticleDetail = {
 	article: ArticleRecord;
@@ -100,6 +101,7 @@ export default function ArticleWorkspacePage() {
 	const articleId = typeof params.id === 'string' ? params.id : '';
 	const [detail, setDetail] = useState<ArticleDetail | null>(null);
 	const [loadError, setLoadError] = useState('');
+	const [editorialAttention, setEditorialAttention] = useState(false);
 	const [toast, setToast] = useState<Toast | null>(() =>
 		typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('existing') === '1'
 			? { kind: 'ok', text: 'This article already existed, so it was opened instead of creating a duplicate.', at: Date.now() }
@@ -451,6 +453,7 @@ export default function ArticleWorkspacePage() {
 					{unsaved ? <span className="text-warning">Unsaved changes</span> : null}
 				</>
 			}
+			editorialAttention={editorialAttention || Boolean(progress.blocker?.match(/(\d+) recommendation/))}
 			primaryLabel={journey.label}
 			onPrimary={() => {
 				if (!journey.available) return;
@@ -507,13 +510,19 @@ export default function ArticleWorkspacePage() {
 											{items.map((finding) => {
 												const located = passageAnchor(article.body, finding);
 												return (
-													<li key={finding.id}>
-														<button type="button" className="text-left underline" onClick={() => { setAnchor(located); chooseStage('draft'); setReading(true); }}>
-															{findingTitle(finding.category)}
-														</button>
+													<li key={finding.id} className="card-info space-y-2 p-3">
+														<p className="text-xs font-medium text-text-soft">{group}</p>
+														<p className="font-medium">{findingTitle(finding.category)}</p>
 														<p className="text-text-soft">{finding.explanation}</p>
-														<p>{finding.recommendation}</p>
-														<p className="text-xs text-text-dim">{finding.status}{located ? '' : ' · not tied to one passage'}</p>
+														<details>
+															<summary className="cursor-pointer text-primary underline-offset-2 hover:underline">Recommended action</summary>
+															<p className="mt-2">{finding.recommendation}</p>
+														</details>
+														{located ? (
+															<button type="button" className="text-primary underline underline-offset-2" onClick={() => { setAnchor(located); chooseStage('draft'); setReading(true); }}>
+																View affected section
+															</button>
+														) : <p className="text-xs text-text-dim">{finding.status} · not tied to one passage</p>}
 													</li>
 												);
 											})}
@@ -529,14 +538,26 @@ export default function ArticleWorkspacePage() {
 							) : null}
 						</div>
 					) : null}
-					{stage === 'publish' ? <p>CCE sends a draft. A person publishes it in the destination CMS.</p> : null}
+					{stage === 'publish' ? <p>CRISP sends a draft. A person publishes it in the destination CMS.</p> : null}
 					<LifecycleBadges lifecycle={detail.lifecycle} />
 				</div>
 			}
 		>
 		<div className="space-y-6">
+			<ArticleCommandBar
+				brandId={article.brandId}
+				articleId={article.id}
+				approval={article.approval.status}
+				published={detail.lifecycle.published}
+				submittedToCms={detail.lifecycle.submittedToCms}
+				decisionCount={Math.max(
+					Number(progress.blocker?.match(/(\d+) recommendation/)?.[1] ?? 0),
+					critique?.findings.filter((finding) => finding.status === 'open').length ?? 0,
+				)}
+				onAttention={setEditorialAttention}
+			/>
 
-			<div aria-live="polite" className="sticky top-2 z-10">
+			<div aria-live="polite" className="sticky top-16 z-10">
 				{toast ? (
 					<div className={`card p-3 text-sm flex justify-between gap-3 ${toast.kind === 'error' ? 'border-danger/60' : 'border-accent/60'}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
 						<span>{toast.kind === 'ok' ? '✓ ' : ''}{toast.text}</span>
@@ -548,7 +569,7 @@ export default function ArticleWorkspacePage() {
 			{detail?.article.workspace?.cms.sync?.state === 'published' ? (
 				<div className="card p-4 text-sm">
 					<p className="font-medium">Published in Folian</p>
-					<p>Payload revision {detail.article.workspace.cms.sync.remoteRevision ?? 'unknown'} is live. CCE revision {detail.article.workspace.cms.sync.localRevision ?? detail.article.workspace.revision?.number ?? 'unknown'} {detail.article.workspace.cms.sync.localChangesPending ? 'has local changes pending.' : 'matches the last check.'}</p>
+					<p>Payload revision {detail.article.workspace.cms.sync.remoteRevision ?? 'unknown'} is live. CRISP revision {detail.article.workspace.cms.sync.localRevision ?? detail.article.workspace.revision?.number ?? 'unknown'} {detail.article.workspace.cms.sync.localChangesPending ? 'has local changes pending.' : 'matches the last check.'}</p>
 					<p className="text-text-soft">{detail.article.workspace.cms.sync.flag || 'Updating the published article needs an explicit approval. This page does not publish it.'}</p>
 					{(detail.revisions ?? []).filter((revision) => {
 						const submitted = detail.revisions.find((item) => item.id === detail.article.workspace?.cms.submittedRevisionId);
@@ -571,7 +592,7 @@ export default function ArticleWorkspacePage() {
 				<div className="card p-4 text-sm">
 					<p className="font-medium">{detail.nextStep?.action ?? 'The draft is saved'}</p>
 					<p>{detail.nextStep?.detail}</p>
-					<p className="text-text-soft">CCE revision {detail.article.workspace.revision.number} · {detail.article.workspace.revision.wordCount.toLocaleString()} words{detail.article.workspace.cms.remoteStatus ? ` · Payload ${detail.article.workspace.cms.remoteStatus}, revision ${detail.article.workspace.cms.revision ?? 'unknown'}` : ''}. Nothing is published from this page.</p>
+					<p className="text-text-soft">CRISP revision {detail.article.workspace.revision.number} · {detail.article.workspace.revision.wordCount.toLocaleString()} words{detail.article.workspace.cms.remoteStatus ? ` · Payload ${detail.article.workspace.cms.remoteStatus}, revision ${detail.article.workspace.cms.revision ?? 'unknown'}` : ''}. Nothing is published from this page.</p>
 				</div>
 			) : null}
 			{running(generation?.status) || running(detail.job?.status) ? (
@@ -637,7 +658,7 @@ export default function ArticleWorkspacePage() {
 				pending={pending}
 				act={actBool}
 				onDirtyChange={setBriefDirty}
-				save={(values) => patch({ ...values }, 'save_brief', 'Brief saved in CCE.')}
+				save={(values) => patch({ ...values }, 'save_brief', 'Brief saved in CRISP.')}
 			/>
 			</div>
 
@@ -692,7 +713,7 @@ export default function ArticleWorkspacePage() {
 				</div>
 			) : (
 				<div className="mx-auto max-w-3xl text-sm">
-					<p className="text-text-soft">These fields are recommendations and page metadata. CCE does not have search-volume or ranking data for this article.</p>
+					<p className="text-text-soft">These fields are recommendations and page metadata. CRISP does not have search-volume or ranking data for this article.</p>
 					{article.primaryKeyword ? <p>Primary keyword: {article.primaryKeyword}</p> : null}
 					<p>Search intent: {article.searchIntent}</p>
 				</div>
@@ -842,7 +863,7 @@ export default function ArticleWorkspacePage() {
 
 			<section className="card p-4 space-y-3" id="cms">
 				<h2 className="font-medium">CMS draft</h2>
-				<p className="text-sm text-text-soft">CCE sends drafts only. Publishing happens in the CMS, by a person. Each article gets its own unique CMS external ID for this destination.</p>
+				<p className="text-sm text-text-soft">CRISP sends drafts only. Publishing happens in the CMS, by a person. Each article gets its own unique CMS external ID for this destination.</p>
 				<div className="flex flex-wrap gap-2 items-end">
 					<label className="text-sm grow">External ID
 						<input
@@ -864,7 +885,7 @@ export default function ArticleWorkspacePage() {
 				{(workspace?.externalId || workspace?.cms.externalId) ? (
 					<p className="text-xs text-text-soft">Linked to <code>{workspace?.externalId || workspace?.cms.externalId}</code>. This ID is unique to this article and cannot be reused by another article.</p>
 				) : (
-					<p className="text-xs text-text-soft">No CMS identity yet. Assign a unique ID, or send the draft and CCE will allocate one automatically. Do not reuse another article’s ID.</p>
+					<p className="text-xs text-text-soft">No CMS identity yet. Assign a unique ID, or send the draft and CRISP will allocate one automatically. Do not reuse another article’s ID.</p>
 				)}
 				{lookup ? (
 					<p className="text-sm">
@@ -903,7 +924,7 @@ export default function ArticleWorkspacePage() {
 						) : null}
 					</div>
 				) : null}
-				{detail.lifecycle.submittedToCms && !detail.lifecycle.cmsCurrent ? <p className="text-sm text-warning">The CMS has an older revision than CCE.</p> : null}
+				{detail.lifecycle.submittedToCms && !detail.lifecycle.cmsCurrent ? <p className="text-sm text-warning">The CMS has an older revision than CRISP.</p> : null}
 				{workspace?.cms.lastError ? <p className="text-sm text-danger" role="alert">{workspace.cms.lastError}</p> : null}
 				<div className="flex flex-wrap gap-2">
 					<button className="btn" type="button" disabled={busy || !workspace?.destinationId} onClick={() => actBool('destination_preview', {}, 'CMS compatibility preview ready.')}>
@@ -935,21 +956,24 @@ export default function ArticleWorkspacePage() {
 				) : null}
 			</section>
 
-			<section className="card p-4 space-y-3" id="approval">
-				<h2 className="font-medium">Approval and schedule</h2>
+			<section className="card-action space-y-3 p-4" id="approval">
+				<h2 className="text-lg font-semibold">Approval</h2>
+				<p className="text-sm">This panel separates three outcomes: approving the draft in CRISP, sending a CMS draft, and publishing the live page.</p>
 				<p className="text-sm">
-					Approval: {article.approval.status}
+					Draft approval: {article.approval.status}
 					{workspace?.approvedAt ? ` · ${new Date(workspace.approvedAt).toLocaleString()}` : ''}
 					{' · '}Schedule: {workspace?.schedule.status}
+					{' · '}CMS: {detail.lifecycle.submittedToCms ? 'draft sent' : 'not sent'}
+					{' · '}Live page: {detail.lifecycle.published ? 'published' : 'not published'}
 				</p>
 				{!gate.ok ? <p className="text-sm text-warning">{gate.message}</p> : null}
 				{workspace?.schedule.blockedReason ? <p className="text-sm">{workspace.schedule.blockedReason}</p> : null}
 				<p className="text-sm">{changes.detail}</p>
-				<p className="text-sm text-text-dim">Approval does not publish. Publish stays off until the article is approved and someone uses the button below. The update targets the existing Payload document and keeps its URL.</p>
+				<p className="text-sm text-text-soft">Approve this draft records a human decision in CRISP. It does not publish the website. Publishing uses the separate control and still has to pass the existing gates.</p>
 				<div className="flex flex-wrap gap-2">
 					<button className="btn" type="button" disabled={busy || article.approval.status === 'approved'} onClick={() => actBool('request_approval', {}, 'Approval requested.')}>Request approval</button>
-					<button className="btn" type="button" disabled={busy || !gate.ok || article.approval.status === 'approved'} onClick={() => actBool('approve', {}, `Revision ${workspace?.revision?.number ?? ''} approved.`)}>Approve article</button>
-					<button className="btn" type="button" disabled={busy || article.approval.status !== 'approved'} onClick={() => actBool('publish', { confirmPublish: true }, 'Publish checked. Nothing is sent unless live publishing is enabled and every gate passes.')}>Publish approved article</button>
+					<button className="btn-primary" type="button" disabled={busy || !gate.ok || article.approval.status === 'approved'} onClick={() => actBool('approve', {}, `Revision ${workspace?.revision?.number ?? ''} approved.`)}>Approve this draft</button>
+					<button className="btn-danger" type="button" disabled={busy || article.approval.status !== 'approved'} onClick={() => actBool('publish', { confirmPublish: true }, 'Publish checked. Nothing is sent unless live publishing is enabled and every gate passes.')}>Publish to the website</button>
 				</div>
 				<details className="text-sm space-y-2">
 					<summary>Schedule and record publication</summary>

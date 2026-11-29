@@ -22,7 +22,7 @@ function Badge({ on, label, title }: { on: boolean; label: string; title: string
 export function LifecycleBadges({ lifecycle }: { lifecycle: Lifecycle }) {
 	return (
 		<div className="flex flex-wrap gap-2" aria-label="Article status">
-			<Badge on={lifecycle.savedInCce} label={lifecycle.revisionNumber ? `Saved in CCE · revision ${lifecycle.revisionNumber}` : 'Saved in CCE'} title="The article body is stored in CCE." />
+			<Badge on={lifecycle.savedInCce} label={lifecycle.revisionNumber ? `Saved in CRISP · revision ${lifecycle.revisionNumber}` : 'Saved in CRISP'} title="The article body is stored in CRISP." />
 			<Badge
 				on={lifecycle.submittedToCms}
 				label={lifecycle.submittedToCms && !lifecycle.cmsCurrent ? 'Submitted to CMS · older revision' : 'Submitted to CMS'}
@@ -33,7 +33,7 @@ export function LifecycleBadges({ lifecycle }: { lifecycle: Lifecycle }) {
 			<Badge
 				on={lifecycle.published}
 				label={lifecycle.published && !lifecycle.savedInCce ? 'Published remotely' : 'Published'}
-				title={lifecycle.published && !lifecycle.savedInCce ? 'The CMS page is published. CCE has not stored its body yet.' : 'The published URL was recorded after publishing in the CMS.'}
+				title={lifecycle.published && !lifecycle.savedInCce ? 'The CMS page is published. CRISP has not stored its body yet.' : 'The published URL was recorded after publishing in the CMS.'}
 			/>
 		</div>
 	);

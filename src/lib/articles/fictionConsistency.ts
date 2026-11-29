@@ -38,8 +38,6 @@ export function classifyFictionalConsistency(body: string): FictionIssue[] {
 			const a = list[i] ?? '';
 			const b = list[j] ?? '';
 			if (!nearDuplicate(a, b)) continue;
-			const count = (name: string) => body.match(new RegExp(`\\b${name}\\b`, 'g'))?.length ?? 0;
-			if (count(a) < 2 || count(b) < 2) continue;
 			issues.push({
 				kind: 'accidental',
 				message: `${a} and ${b} look like the same name spelled two ways.`,

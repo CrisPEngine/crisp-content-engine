@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CRISP Content Engine",
+  title: "CRISP",
   description: "Build consistent visibility without burning out. CRISP turns your ideas into a structured content system. Free to start.",
   icons: {
     icon: [
@@ -30,16 +30,16 @@ export const metadata: Metadata = {
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://app.crispdigital.io"),
   openGraph: {
-    title: "CRISP Content Engine - Build consistent visibility without burning out",
+    title: "CRISP - Build consistent visibility without burning out",
     description: "Create consistent content. Publish when ready. CRISP turns your ideas into a structured content system. Free to start.",
     url: process.env.NEXT_PUBLIC_APP_URL || "https://app.crispdigital.io",
-    siteName: "CRISP Content Engine",
+    siteName: "CRISP",
     images: [
       {
         url: "https://res.cloudinary.com/dr75zvtso/image/upload/v1769501243/CCE-opengraph_1200x630_i8eylb.jpg",
         width: 1200,
         height: 630,
-        alt: "CRISP Content Engine - Build consistent visibility without burning out",
+        alt: "CRISP - Build consistent visibility without burning out",
       },
     ],
     type: "website",
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "CRISP Content Engine - Build consistent visibility without burning out",
+    title: "CRISP - Build consistent visibility without burning out",
     description: "Create consistent content. Publish when ready. Free to start.",
     images: ["https://res.cloudinary.com/dr75zvtso/image/upload/v1769501243/CCE-opengraph_1200x630_i8eylb.jpg"],
   },
@@ -61,8 +61,13 @@ export default function RootLayout({
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.crispdigital.io";
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var stored=localStorage.getItem('crisp-theme')||'system';var dark=window.matchMedia('(prefers-color-scheme: dark)').matches;var theme=stored==='light'||stored==='dark'?stored:(dark?'dark':'light');document.documentElement.dataset.theme=theme;document.documentElement.dataset.themePreference=stored;document.documentElement.style.colorScheme=theme;document.documentElement.dataset.sidebar=localStorage.getItem('crisp-sidebar')==='collapsed'?'collapsed':'expanded';}catch(e){}})();`,
+          }}
+        />
         <link rel="llms-txt" href={`${appUrl}/llms.txt`} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} body-grid min-h-screen`}>

@@ -65,8 +65,6 @@ export function publicAsset(asset: ContentAssetRecord): PublicAsset {
 		sourceAttribution: asset.sourceAttribution,
 		rightsNotes: asset.rightsNotes,
 		generationProvider: asset.generationProvider,
-		generationModel: asset.generationModel,
-		generationPrompt: asset.generationPrompt,
 	};
 }
 
@@ -191,7 +189,9 @@ export async function generateAssetFromProposal(input: {
 		width: stored.width || generated.width || width,
 		height: stored.height || generated.height || height,
 		aspectRatio: decision.aspectRatio ?? undefined,
-		altText: '',
+		altText: resolveAssetAltText({
+			title: decision.visualConcept,
+		}),
 		title: decision.visualConcept ?? 'Generated image',
 		generationPrompt: generated.promptUsed,
 		generationProvider: provider.id,

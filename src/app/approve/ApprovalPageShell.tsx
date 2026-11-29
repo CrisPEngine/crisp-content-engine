@@ -126,7 +126,7 @@ export function ApprovalPageShell({
 				{threadsReply
 					? 'Approve to post this exact reply via the Threads API. Agents cannot post without your approval.'
 					: redditPost
-						? 'Approve to mark this ready for manual Reddit posting. CCE will not publish or schedule.'
+						? 'Approve to mark this ready for manual Reddit posting. CRISP will not publish or schedule.'
 						: schedule
 							? `Approve and schedule for ${formatPublishAtForDisplay(String(request.preview.publishAt ?? request.parameters.publishAt ?? ''))}`
 							: 'Approve this draft only. It will not be scheduled or published.'}

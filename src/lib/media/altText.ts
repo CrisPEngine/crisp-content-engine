@@ -27,6 +27,7 @@ export function resolveAssetAltText(input: {
 	title?: string | null;
 }): string {
 	if (input.altText?.trim() && !isPlaceholderAltText(input.altText)) return input.altText.trim();
-	// Do not promote instructional altTextDirection into stored alt text.
+	const title = input.title?.trim() || '';
+	if (title && !isPlaceholderAltText(title)) return title;
 	return '';
 }

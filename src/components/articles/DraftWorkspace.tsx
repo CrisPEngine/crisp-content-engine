@@ -317,7 +317,7 @@ export function DraftWorkspace({
 
 			<div className="flex flex-wrap gap-2 items-center">
 				<button id="save-article" className="btn" type="button" disabled={busy || jobRunning || (!bodyDirty && !seoDirty && !titleDirty)} onClick={() => void saveDraft()}>
-					{pending === 'save' ? 'Saving…' : bodyDirty || seoDirty || titleDirty ? 'Save in CCE' : 'Saved in CCE'}
+					{pending === 'save' ? 'Saving…' : bodyDirty || seoDirty || titleDirty ? 'Save in CRISP' : 'Saved in CRISP'}
 				</button>
 				{bodyDirty ? <button className="btn" type="button" onClick={() => setBody(articleBody)}>Discard body edits</button> : null}
 				{bodyDirty ? <span className="text-xs text-text-soft">Saving the body creates a new revision and marks editorial review outdated. Metadata-only saves do not.</span> : null}

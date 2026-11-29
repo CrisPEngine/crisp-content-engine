@@ -129,7 +129,7 @@ function DestinationCard({ destination, onSaved, notify }: { destination: Websit
 
 			<details className="text-sm" open={Boolean(diff && (diff.removed.length || diff.renamed.length || diff.missingDefault || diff.unmappedTopics.length))}>
 				<summary>Categories ({categories.length}) {destination.taxonomySyncedAt ? `· synced ${new Date(destination.taxonomySyncedAt).toLocaleString()}` : '· never synced'}</summary>
-				<p className="text-xs text-text-soft pt-2">The CMS is the source of truth. CCE does not create categories.</p>
+				<p className="text-xs text-text-soft pt-2">The CMS is the source of truth. CRISP does not create categories.</p>
 				{diff ? (
 					<div className="space-y-1 pt-2">
 						{diff.added.map((item) => <p key={`a-${item.id}`}>New in CMS: {item.name} ({item.id})</p>)}
@@ -291,7 +291,7 @@ export default function WebsitesPage() {
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h1 className="text-2xl font-semibold">Websites & CMS</h1>
-					<p className="text-text-soft">Each brand has its own destinations, categories and settings. CCE sends drafts; people publish in the CMS.</p>
+					<p className="text-text-soft">Each brand has its own destinations, categories and settings. CRISP sends drafts; people publish in the CMS.</p>
 				</div>
 				<select className="input" aria-label="Brand" value={brandId} onChange={(event) => setBrandId(event.target.value)}>
 					{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name || brand.id}</option>)}

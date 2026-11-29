@@ -223,7 +223,7 @@ export async function runContentIntelligencePipeline(
 	});
 	let memory = retrieve(theme);
 	const { loadResolvedIntelligence } = await import('./knowledge/load');
-	const socialIntelligence = await loadResolvedIntelligence(intent.userId, brain, intent.userIntent, 'social');
+	const socialIntelligence = await loadResolvedIntelligence(intent.userId, brain, intent.userIntent, 'social', store);
 
 	const activeLearnings = applyDecay(learnings).filter(
 		(row) => row.validityStatus === 'active' || row.validityStatus === 'decaying',

@@ -61,7 +61,7 @@ export function NewBrandCallout() {
 				<div>
 					<p className="text-sm font-medium text-text">Next steps for {brandName || 'your new brand'}</p>
 					<p className="text-sm text-text-dim mt-0.5">
-						Your brand brain is active in CCE. Finish these steps so content and agents can use it end to end.
+						Your brand brain is active in CRISP. Finish these steps so content and agents can use it end to end.
 					</p>
 				</div>
 				<button
