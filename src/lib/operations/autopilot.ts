@@ -8,6 +8,7 @@ export type EditorialCandidate = {
 	approved: boolean;
 	topicKey: string;
 	overlapping: boolean;
+	approvedAt?: string;
 };
 
 export function weekdayInTimezone(now: Date, timeZone: string): number {
@@ -61,7 +62,7 @@ export function planEditorialSelection(input: {
 	const taken = new Set(input.takenTopicKeys.map((key) => key.trim().toLowerCase()).filter(Boolean));
 	const skipped: Array<{ id: string; reason: string }> = [];
 	const selected: string[] = [];
-	const ranked = [...input.candidates].sort((left, right) => Number(right.approved) - Number(left.approved) || right.score - left.score);
+	const ranked = [...input.candidates].sort((left, right) => Number(right.approved) - Number(left.approved) || right.score - left.score || (left.approvedAt ?? '').localeCompare(right.approvedAt ?? ''));
 	for (const candidate of ranked) {
 		if (selected.length >= target) break;
 		const key = candidate.topicKey.trim().toLowerCase();

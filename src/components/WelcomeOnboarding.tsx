@@ -14,7 +14,7 @@ export function WelcomeOnboarding({ show, hasNativeBrand, hasStrategy, hasChanne
 		{
 			done: hasNativeBrand,
 			title: 'Create your brand',
-			body: 'Add your brand name and website so CCE knows what to represent.',
+			body: 'Add your brand name and website so CRISP knows what to represent.',
 			href: '/onboarding',
 			cta: 'Create brand',
 		},
@@ -53,7 +53,7 @@ export function WelcomeOnboarding({ show, hasNativeBrand, hasStrategy, hasChanne
 			<div>
 				<h2 className="text-lg font-semibold">Welcome to CrisP Content Engine</h2>
 				<p className="text-sm text-text-dim mt-1">
-					A short path to get value from CCE. You can skip any step and come back later.
+					A short path to get value from CRISP. You can skip any step and come back later.
 				</p>
 			</div>
 			<ol className="space-y-3">

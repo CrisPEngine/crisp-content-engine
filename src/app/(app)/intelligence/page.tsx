@@ -636,7 +636,7 @@ function IntelligencePageInner() {
 	return (
 		<div className="mx-auto max-w-6xl p-4 sm:p-6 space-y-5">
 			<header className="sticky top-0 z-20 -mx-4 border-b border-edge/60 bg-bg/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-				<p className="text-xs text-text-dim">CCE / Intelligence / {brandName} / {sectionLabel[tab]}{tab === 'brain' ? ` / ${areaLabel[area]}` : ''}</p>
+				<p className="text-xs text-text-dim">CRISP / Intelligence / {brandName} / {sectionLabel[tab]}{tab === 'brain' ? ` / ${areaLabel[area]}` : ''}</p>
 				<div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<h1 className="text-2xl font-semibold">{brandName}</h1>
 					{brands.length > 1 ? (

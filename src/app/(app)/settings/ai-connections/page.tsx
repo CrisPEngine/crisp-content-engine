@@ -122,7 +122,7 @@ export default function AiConnectionsPage() {
 				<h1 className="text-2xl font-semibold">Connect an assistant</h1>
 				<p className="text-text-soft mt-2">
 					Grant MCP or bearer access so an assistant can read strategy, research, and draft content. Approval and publishing stay human-only.
-					CCE remains the system of record.
+					CRISP remains the system of record.
 				</p>
 			</div>
 

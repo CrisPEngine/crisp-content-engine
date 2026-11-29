@@ -10,7 +10,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 					<a href="/" className="flex items-center">
 						<img
 							src="https://res.cloudinary.com/dr75zvtso/image/upload/v1762325831/CrispContentEngineLogo_white_1200x627_ojrxn6.png"
-							alt="CRISP Content Engine"
+							alt="CRISP"
 							className="h-20 w-auto"
 							loading="eager"
 							width={1200}
@@ -51,13 +51,13 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 							<div className="flex items-center gap-2">
 								<img
 									src="https://res.cloudinary.com/dr75zvtso/image/upload/v1762325831/CrispContentEngineLogo_white_1200x627_ojrxn6.png"
-									alt="CRISP Content Engine"
+									alt="CRISP"
 									className="h-4 w-auto opacity-70"
 									loading="lazy"
 									width={1200}
 									height={627}
 								/>
-								<span>© {new Date().getFullYear()} CRISP Content Engine</span>
+								<span>© {new Date().getFullYear()} CRISP</span>
 							</div>
 							<div className="flex items-center gap-4">
 								<Link href="https://www.crispdigital.io/cookies-policy" target="_blank" rel="noopener noreferrer" className="hover:text-text-soft transition">

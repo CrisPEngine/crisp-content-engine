@@ -538,7 +538,7 @@ export default function ArticleWorkspacePage() {
 							) : null}
 						</div>
 					) : null}
-					{stage === 'publish' ? <p>CCE sends a draft. A person publishes it in the destination CMS.</p> : null}
+					{stage === 'publish' ? <p>CRISP sends a draft. A person publishes it in the destination CMS.</p> : null}
 					<LifecycleBadges lifecycle={detail.lifecycle} />
 				</div>
 			}
@@ -569,7 +569,7 @@ export default function ArticleWorkspacePage() {
 			{detail?.article.workspace?.cms.sync?.state === 'published' ? (
 				<div className="card p-4 text-sm">
 					<p className="font-medium">Published in Folian</p>
-					<p>Payload revision {detail.article.workspace.cms.sync.remoteRevision ?? 'unknown'} is live. CCE revision {detail.article.workspace.cms.sync.localRevision ?? detail.article.workspace.revision?.number ?? 'unknown'} {detail.article.workspace.cms.sync.localChangesPending ? 'has local changes pending.' : 'matches the last check.'}</p>
+					<p>Payload revision {detail.article.workspace.cms.sync.remoteRevision ?? 'unknown'} is live. CRISP revision {detail.article.workspace.cms.sync.localRevision ?? detail.article.workspace.revision?.number ?? 'unknown'} {detail.article.workspace.cms.sync.localChangesPending ? 'has local changes pending.' : 'matches the last check.'}</p>
 					<p className="text-text-soft">{detail.article.workspace.cms.sync.flag || 'Updating the published article needs an explicit approval. This page does not publish it.'}</p>
 					{(detail.revisions ?? []).filter((revision) => {
 						const submitted = detail.revisions.find((item) => item.id === detail.article.workspace?.cms.submittedRevisionId);
@@ -592,7 +592,7 @@ export default function ArticleWorkspacePage() {
 				<div className="card p-4 text-sm">
 					<p className="font-medium">{detail.nextStep?.action ?? 'The draft is saved'}</p>
 					<p>{detail.nextStep?.detail}</p>
-					<p className="text-text-soft">CCE revision {detail.article.workspace.revision.number} · {detail.article.workspace.revision.wordCount.toLocaleString()} words{detail.article.workspace.cms.remoteStatus ? ` · Payload ${detail.article.workspace.cms.remoteStatus}, revision ${detail.article.workspace.cms.revision ?? 'unknown'}` : ''}. Nothing is published from this page.</p>
+					<p className="text-text-soft">CRISP revision {detail.article.workspace.revision.number} · {detail.article.workspace.revision.wordCount.toLocaleString()} words{detail.article.workspace.cms.remoteStatus ? ` · Payload ${detail.article.workspace.cms.remoteStatus}, revision ${detail.article.workspace.cms.revision ?? 'unknown'}` : ''}. Nothing is published from this page.</p>
 				</div>
 			) : null}
 			{running(generation?.status) || running(detail.job?.status) ? (
@@ -658,7 +658,7 @@ export default function ArticleWorkspacePage() {
 				pending={pending}
 				act={actBool}
 				onDirtyChange={setBriefDirty}
-				save={(values) => patch({ ...values }, 'save_brief', 'Brief saved in CCE.')}
+				save={(values) => patch({ ...values }, 'save_brief', 'Brief saved in CRISP.')}
 			/>
 			</div>
 
@@ -713,7 +713,7 @@ export default function ArticleWorkspacePage() {
 				</div>
 			) : (
 				<div className="mx-auto max-w-3xl text-sm">
-					<p className="text-text-soft">These fields are recommendations and page metadata. CCE does not have search-volume or ranking data for this article.</p>
+					<p className="text-text-soft">These fields are recommendations and page metadata. CRISP does not have search-volume or ranking data for this article.</p>
 					{article.primaryKeyword ? <p>Primary keyword: {article.primaryKeyword}</p> : null}
 					<p>Search intent: {article.searchIntent}</p>
 				</div>
@@ -863,7 +863,7 @@ export default function ArticleWorkspacePage() {
 
 			<section className="card p-4 space-y-3" id="cms">
 				<h2 className="font-medium">CMS draft</h2>
-				<p className="text-sm text-text-soft">CCE sends drafts only. Publishing happens in the CMS, by a person. Each article gets its own unique CMS external ID for this destination.</p>
+				<p className="text-sm text-text-soft">CRISP sends drafts only. Publishing happens in the CMS, by a person. Each article gets its own unique CMS external ID for this destination.</p>
 				<div className="flex flex-wrap gap-2 items-end">
 					<label className="text-sm grow">External ID
 						<input
@@ -885,7 +885,7 @@ export default function ArticleWorkspacePage() {
 				{(workspace?.externalId || workspace?.cms.externalId) ? (
 					<p className="text-xs text-text-soft">Linked to <code>{workspace?.externalId || workspace?.cms.externalId}</code>. This ID is unique to this article and cannot be reused by another article.</p>
 				) : (
-					<p className="text-xs text-text-soft">No CMS identity yet. Assign a unique ID, or send the draft and CCE will allocate one automatically. Do not reuse another article’s ID.</p>
+					<p className="text-xs text-text-soft">No CMS identity yet. Assign a unique ID, or send the draft and CRISP will allocate one automatically. Do not reuse another article’s ID.</p>
 				)}
 				{lookup ? (
 					<p className="text-sm">
@@ -924,7 +924,7 @@ export default function ArticleWorkspacePage() {
 						) : null}
 					</div>
 				) : null}
-				{detail.lifecycle.submittedToCms && !detail.lifecycle.cmsCurrent ? <p className="text-sm text-warning">The CMS has an older revision than CCE.</p> : null}
+				{detail.lifecycle.submittedToCms && !detail.lifecycle.cmsCurrent ? <p className="text-sm text-warning">The CMS has an older revision than CRISP.</p> : null}
 				{workspace?.cms.lastError ? <p className="text-sm text-danger" role="alert">{workspace.cms.lastError}</p> : null}
 				<div className="flex flex-wrap gap-2">
 					<button className="btn" type="button" disabled={busy || !workspace?.destinationId} onClick={() => actBool('destination_preview', {}, 'CMS compatibility preview ready.')}>

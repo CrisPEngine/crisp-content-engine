@@ -282,7 +282,7 @@ export default function BrandAssetsPage() {
 			<div className="min-w-0">
 				<h1 className="text-2xl font-semibold">Brand asset library</h1>
 				<p className="text-text-soft mt-2 break-words">
-					Upload real product photos, app screenshots, and short clips per brand. CCE enriches each file with vision metadata and picks approved assets when posts are generated.
+					Upload real product photos, app screenshots, and short clips per brand. CRISP enriches each file with vision metadata and picks approved assets when posts are generated.
 				</p>
 				{brandId ? (
 					<p className="text-sm text-text-dim mt-2 break-words">

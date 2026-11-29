@@ -147,7 +147,7 @@ function HeroImage() {
         <div className="relative rounded-2xl overflow-hidden ring-1 ring-neutral-800/50 shadow-2xl shadow-black/40">
           <Image
             src="https://res.cloudinary.com/dr75zvtso/image/upload/v1771248057/screenshot-mockup_kgv8ks.png"
-            alt="CRISP Content Engine interface"
+            alt="CRISP interface"
             width={1440}
             height={900}
             priority

@@ -55,8 +55,16 @@ function stubAi(): IntelligenceAi {
 				};
 			}
 			if (feature === 'article_section') {
-				const heading = Object.keys(SECTIONS).find((item) => joined.includes(item));
-				return { data: { body: SECTIONS[heading ?? ''] ?? SECTIONS['What autocomplete cannot hold'] } as T, model: 'stub-writer', estimatedCostUsd: 0 };
+				let heading = '';
+				for (const message of messages) {
+					try {
+						const parsed = JSON.parse(message.content) as { heading?: string };
+						if (parsed.heading) heading = parsed.heading;
+					} catch {
+						/* The system prompt is not section JSON. */
+					}
+				}
+				return { data: { body: SECTIONS[heading] ?? SECTIONS['What autocomplete cannot hold'] } as T, model: 'stub-writer', estimatedCostUsd: 0 };
 			}
 			if (feature === 'article_revision') {
 				return { data: { body: REVISED_SECTION } as T, model: 'stub-writer', estimatedCostUsd: 0 };

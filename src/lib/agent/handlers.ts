@@ -1145,6 +1145,9 @@ export async function dispatchAgentHandler(name: string, ctx: AgentContext, inpu
 				cta: memory.cta,
 				metadata: memory.metadata,
 			});
+			if (cleaned.warnings.some((warning) => /channel limit/i.test(warning))) {
+				assertMemoryChannelConstraints(memory);
+			}
 			const memoryForApproval =
 				cleaned.body !== memory.body ||
 				cleaned.cta !== memory.cta ||

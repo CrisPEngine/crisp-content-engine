@@ -30,7 +30,7 @@ function rowBadges(row: ArticleRow): string[] {
 	if (row.generationStatus === 'queued' || row.generationStatus === 'processing') badges.push('Generating');
 	if (row.generationStatus === 'failed' && !row.revisionNumber) badges.push('Generation failed');
 	if (row.generationStatus === 'failed' && row.revisionNumber) badges.push('Earlier attempt timed out');
-	if (row.revisionNumber) badges.push(`Saved in CCE · rev ${row.revisionNumber}`);
+	if (row.revisionNumber) badges.push(`Saved in CRISP · rev ${row.revisionNumber}`);
 	if (row.submittedToCms) badges.push('Submitted to CMS');
 	if (row.approved) badges.push('Approved');
 	if (row.scheduleStatus === 'scheduled' || row.scheduleStatus === 'due') badges.push('Scheduled');

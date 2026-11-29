@@ -111,6 +111,7 @@ export function selectProductionOpportunities(input: {
 			approved: true,
 			topicKey: item.title,
 			overlapping: false,
+			approvedAt: item.updatedAt,
 		})),
 	});
 	const byId = new Map(eligible.map((item) => [item.id, item]));
