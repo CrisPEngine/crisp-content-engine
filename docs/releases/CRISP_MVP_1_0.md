@@ -1,6 +1,6 @@
 # CRISP MVP 1.0
 
-Release date: 29 November 2026 (Asia/Dubai). Production deployment is waiting for approval. This document describes the release candidate on `feature/crisp-command-ui-overhaul`. The candidate commit is recorded in the pull request after this file is committed. Do not treat a preview URL as production.
+Release date: 29 November 2026 (Asia/Dubai). Production deployment is waiting for approval. This document describes the release candidate on `feature/crisp-command-ui-overhaul`. The functional commit is `04fccadb3d86a3fabd774b0848925f499e64c9ac`. The pull request head is the candidate to preview. Do not treat a preview URL as production.
 
 ## Product positioning
 
