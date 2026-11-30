@@ -17,9 +17,10 @@ function fail(error: unknown) {
 export async function GET(request: Request) {
 	try {
 		const { userId } = await requireIntelligenceUser();
-		const brandId = new URL(request.url).searchParams.get('brandId') ?? '';
+		const url = new URL(request.url);
+		const brandId = url.searchParams.get('brandId') ?? '';
 		if (!brandId) return NextResponse.json({ error: 'Choose a brand.' }, { status: 400 });
-		const listed = await listContentOpportunities(userId, brandId);
+		const listed = await listContentOpportunities(userId, brandId, { includeEvidence: url.searchParams.get('scope') !== 'summary' });
 		const { latestOperationRun, operationSummary } = await import('@/lib/operations/tick');
 		const operations = operationSummary(listed);
 		const lastRun = await latestOperationRun().catch(() => null);

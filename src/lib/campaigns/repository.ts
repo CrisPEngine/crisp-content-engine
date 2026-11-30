@@ -7,7 +7,7 @@ export type NewOpportunity = Omit<ContentOpportunity, 'id' | 'createdAt' | 'upda
 export type NewCampaign = Omit<ContentCampaign, 'id' | 'createdAt' | 'updatedAt' | 'autoPublishEnabled'>;
 
 export type OpportunityRepository = {
-	list(userId: string, brandId: string): Promise<ContentOpportunity[]>;
+	list(userId: string, brandId: string, options?: { includeEvidence?: boolean }): Promise<ContentOpportunity[]>;
 	get(userId: string, id: string): Promise<ContentOpportunity | null>;
 	findByKey(userId: string, brandId: string, naturalKey: string): Promise<ContentOpportunity | null>;
 	save(userId: string, opportunity: NewOpportunity): Promise<ContentOpportunity>;
@@ -89,15 +89,12 @@ function fromRow(row: OpportunityRow): ContentOpportunity {
 export function createSupabaseOpportunityRepository(): OpportunityRepository {
 	const db = () => getSupabaseService();
 	return {
-		async list(userId, brandId) {
-			const { data, error } = await db()
-				.from('content_opportunities')
-				.select('*, content_opportunity_evidence(*)')
-				.eq('user_id', userId)
-				.eq('brand_id', brandId)
-				.order('score', { ascending: false });
-			if (error) throw new Error(error.message);
-			return ((data ?? []) as OpportunityRow[]).map(fromRow);
+		async list(userId, brandId, options) {
+			const listed = options?.includeEvidence === false
+				? await db().from('content_opportunities').select('*').eq('user_id', userId).eq('brand_id', brandId).order('score', { ascending: false })
+				: await db().from('content_opportunities').select('*, content_opportunity_evidence(*)').eq('user_id', userId).eq('brand_id', brandId).order('score', { ascending: false });
+			if (listed.error) throw new Error(listed.error.message);
+			return ((listed.data ?? []) as OpportunityRow[]).map(fromRow);
 		},
 		async get(userId, id) {
 			const { data, error } = await db()

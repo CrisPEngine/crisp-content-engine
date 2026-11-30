@@ -22,7 +22,8 @@ describe('demo performance and tenant isolation', () => {
 		const home = read('src/app/api/workspace/home/route.ts');
 		expect(home).toContain('requireIntelligenceUser');
 		expect(home).not.toContain('content_opportunity_evidence');
-		expect(home).not.toContain('stage_log');
+		expect(home).toContain('work_type:stage_log->-1->>workType');
+		expect(home).not.toContain("select('*')");
 		expect(home).not.toContain("select('document')");
 		const hook = read('src/components/command/useWorkspaceOperations.ts');
 		expect(hook).toContain('cancelled');
@@ -53,6 +54,20 @@ describe('demo performance and tenant isolation', () => {
 		expect(view.metrics.approved).toBe(1);
 		expect(view.metrics.attention).toBe(1);
 		expect(view.actions).toHaveLength(1);
-		expect(view.actions[0]?.detail).toMatch(/Awaiting approval/);
+		expect(view.actions[0]?.detail).toMatch(/New draft awaiting approval/);
+		const publishedRevision = buildContentOverview({
+			paused: false,
+			publishingEnabled: false,
+			started: 0,
+			remaining: 2,
+			nextSlotAt: null,
+			weeklyMaximum: 2,
+			opportunities: [{ id: 'timeline', title: 'How To Organize Timelines In Fiction - Focus on Fiction', status: 'in_production', recommendedAction: 'create' }],
+			jobs: [{ id: 'job-live', opportunityId: 'timeline', articleId: 'live', stage: 'approval', status: 'ready_for_approval', note: 'Waiting', error: null }],
+			articles: [{ id: 'live', title: 'How To Organize Timelines In Fiction - Focus on Fiction', status: 'review', publicationPhase: 'verified_live', cmsState: 'published', updatedAt: '2026-11-20T00:00:00.000Z' }],
+		});
+		expect(publishedRevision.actions).toHaveLength(1);
+		expect(publishedRevision.actions[0]?.detail).toMatch(/Published. A later revision/);
+		expect(publishedRevision.activity[0]?.detail).toMatch(/revision is in review/);
 	});
 });

@@ -1,4 +1,14 @@
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+/** Weekday numbers follow JavaScript's convention: 0 is Sunday, in the campaign timezone. */
+export function formatPublishingDays(days: number[] | undefined): string {
+	if (!days?.length) return 'Any day';
+	return [...new Set(days.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))]
+		.sort((left, right) => left - right)
+		.map((day) => WEEKDAY_NAMES[day])
+		.join(', ');
+}
 
 export type AutopilotMode = 'assisted' | 'autonomous_approval' | 'autonomous_publishing';
 

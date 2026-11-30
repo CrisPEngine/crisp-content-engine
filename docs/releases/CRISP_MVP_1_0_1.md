@@ -43,4 +43,4 @@ The workflow canvas is a view of recorded work. The agent catalogue is not a cus
 
 ## Deployment
 
-Recorded after production verification. Rollback remains the previous production deployment `8150504182` (`cd85002845dedda601e1379f7b343d5fb73323db`). The last verified application deploy before this release is `8150396606` (`011ebda6539bdaadb9bbe4543235f1d49c8679c8`).
+Verified in production as deployment `8166907841`, commit `e3516dd5810ecc6c7c698831a3401274cea1be39`, completed at 5:20 PM Asia/Dubai on 30 November 2026. Tag `crisp-mvp-v1.0.1` points at that commit. Rollback is deployment `8150504182` (`cd85002845dedda601e1379f7b343d5fb73323db`).

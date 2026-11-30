@@ -20,17 +20,17 @@ function greeting(date = new Date()) {
 }
 
 function statusForAction(detail: string) {
-	if (/blocked|attention|resolve/i.test(detail)) return 'Human review required';
-	if (/awaiting approval/i.test(detail)) return 'Awaiting approval';
-	if (/paused|has not started/i.test(detail)) return 'Approved opportunity';
+	if (/editorial corrections|blocked|resolve/i.test(detail)) return 'Editorial corrections required';
+	if (/metadata update/i.test(detail)) return 'Metadata update awaiting approval';
 	if (/published/i.test(detail)) return 'Published, changes pending';
+	if (/new draft awaiting approval/i.test(detail)) return 'New draft awaiting approval';
+	if (/awaiting approval/i.test(detail)) return 'Awaiting approval';
 	return 'Needs a decision';
 }
 
 function actionLabel(detail: string) {
-	if (/blocked|attention|resolve/i.test(detail)) return 'Review findings';
-	if (/awaiting approval/i.test(detail)) return 'Review article';
-	if (/paused|has not started/i.test(detail)) return 'View opportunity';
+	if (/editorial corrections|blocked|resolve/i.test(detail)) return 'Review findings';
+	if (/awaiting approval|published/i.test(detail)) return 'Review article';
 	return 'Open';
 }
 
@@ -110,7 +110,8 @@ export function CommandHome() {
 						)) : <p className="card-info text-sm text-text-soft">Nothing is waiting for a decision.</p>}
 					</div>
 					<div className="space-y-3">
-						<h2 className="text-xl font-semibold">Agent activity</h2>
+						<h2 className="text-xl font-semibold">Recent activity</h2>
+						<p className="text-sm text-text-soft">These are records already stored for this workspace. A publication record is not a running agent.</p>
 						<ul className="card-info divide-y divide-edge">
 							{view.activity.length ? view.activity.map((item) => (
 								<li key={item.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
