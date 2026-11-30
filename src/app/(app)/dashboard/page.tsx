@@ -135,78 +135,22 @@ export default async function Dashboard({
 		let isLinkedInConnected = false;
 		let hasContentToReview = false;
 		
-		// Check social connections first (for Step 1)
-		const { data: connections } = await supabase
-			.from('social_connections')
-			.select('provider')
-			.eq('user_id', user.id);
-		
+		const [connectionResult, brainResult] = await Promise.all([
+			supabase.from('social_connections').select('provider').eq('user_id', user.id),
+			supabase.from('brand_brains').select('id, identity, updated_at').eq('user_id', user.id),
+		]);
+		const connections = connectionResult.data;
 		const connectedPlatforms = (connections || []).map((c: any) => c.provider?.toLowerCase() || '');
 		isLinkedInConnected = connectedPlatforms.includes('linkedin');
 	
-	try {
-		// Use API endpoint instead of direct Airtable call (uses new client with caching)
-		// This ensures consistency and benefits from the optimized /api/brands endpoint
-		const cookieStore = await import('next/headers').then(m => m.cookies());
-		const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-		
-		// Build cookie header properly
-		const cookieHeader: string[] = [];
-		cookieStore.getAll().forEach(cookie => {
-			cookieHeader.push(`${cookie.name}=${cookie.value}`);
-		});
-		
-		const brandsRes = await fetch(`${siteUrl}/api/brands`, {
-			headers: cookieHeader.length > 0 ? { Cookie: cookieHeader.join('; ') } : {},
-			cache: 'no-store',
-		});
-
-		if (brandsRes.ok) {
-			const brandsData = await brandsRes.json();
-			brandProfiles = (brandsData.profiles || []).map((profile: any) => ({
-				id: profile.id,
-				client_name: profile.client_name || '',
-				status: profile.status || 'New Brief',
-				original_status: profile.original_status || profile.status || 'New Brief',
-				has_pending_content: profile.has_pending_content || false,
-				created_time: profile.created_time || '',
-				platforms_requested: profile.platforms_requested || [],
-				strategy_summary: profile.strategy_summary || '',
-				strategy_payload: profile.strategy_payload || null,
-				strategy_meta: profile.strategy_meta || null,
-				brand_type: profile.brand_type || 'company',
-			}));
-
-			hasBrandProfiles = brandProfiles.length > 0;
-			
-			// Check if any brand has an approved strategy
-			hasApprovedStrategies = brandProfiles.some((p: any) => {
-				const status = (p.status || p.original_status || '').toString();
-				return status === 'Strategy Approved' || 
-				       status.toLowerCase().includes('approved');
-			});
-		} else {
-			console.error('[Dashboard] Failed to fetch brand profiles from API:', brandsRes.status);
-		}
-		
-		// Check if there's content to review (Step 4)
-		if (hasApprovedStrategies) {
-			try {
-				const contentRes = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/api/content/queue?stage=approval`, {
-					cache: 'no-store',
-					headers: cookieHeader.length > 0 ? { Cookie: cookieHeader.join('; ') } : {},
-				});
-				if (contentRes.ok) {
-					const contentData = await contentRes.json();
-					hasContentToReview = Array.isArray(contentData.items) && contentData.items.length > 0;
-				}
-			} catch (error) {
-				console.error('Failed to check content queue:', error);
-			}
-		}
-	} catch (error) {
-		console.error('Failed to check brand profiles:', error);
-	}
+		brandProfiles = (brainResult.data ?? []).map((row: { id: string; identity?: { name?: string } | null; updated_at?: string }) => ({
+			id: row.id,
+			client_name: row.identity?.name || 'Workspace',
+			status: 'Workspace record',
+			original_status: 'Workspace record',
+			updated_at: row.updated_at,
+		}));
+		hasBrandProfiles = brandProfiles.length > 0;
 	
 		// Determine current step (1-5). Order: 1 Questionnaire → 2 Approve → 3 Generate content → 4 Connect social → 5 Review/schedule
 		// Step 0 = all done (don't show Get Started box)
@@ -236,12 +180,8 @@ export default async function Dashboard({
 			currentStep = 1; // Complete questionnaire
 		}
 		
-		const { count: nativeBrandCount } = await supabase
-			.from('brand_brains')
-			.select('id', { count: 'exact', head: true })
-			.eq('user_id', user.id);
-
-		const showWelcomeOnboarding = (nativeBrandCount ?? 0) === 0 && !hasBrandProfiles;
+		const nativeBrandCount = brandProfiles.length;
+		const showWelcomeOnboarding = nativeBrandCount === 0 && !hasBrandProfiles;
 		let maxBrands = 999; // Default when no entitlements row
 		let currentBrandCount = brandProfiles.length;
 		if (profile?.is_admin) {

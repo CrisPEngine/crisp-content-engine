@@ -1,3 +1,4 @@
+import type { ArticleListItem } from '@/lib/articles/meta';
 import type { ArticleRecord } from '@/lib/articles/types';
 import type { AssetCollectionRecord, AssetLink, AssetSelectionSignal, ContentAssetRecord } from './types';
 import { createSupabaseNativeContentStore } from './supabaseStore';
@@ -19,6 +20,7 @@ export type NativeContentStore = {
 	saveArticle(article: ArticleRecord, options?: { expectedRevisionId?: string }): Promise<ArticleRecord>;
 	getArticle(ownerUserId: string, id: string): Promise<ArticleRecord | null>;
 	listArticles(ownerUserId: string, brandId?: string): Promise<ArticleRecord[]>;
+	listArticleCards(ownerUserId: string, brandId?: string): Promise<ArticleListItem[]>;
 	deleteArticle(ownerUserId: string, id: string): Promise<void>;
 };
 
@@ -99,6 +101,13 @@ export function createMemoryNativeContentStore(): NativeContentStore {
 			return [...articles.values()]
 				.filter((article) => article.ownerUserId === ownerUserId && (!brandId || article.brandId === brandId))
 				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+		},
+		async listArticleCards(ownerUserId, brandId) {
+			const { toListItem } = await import('@/lib/articles/meta');
+			return [...articles.values()]
+				.filter((article) => article.ownerUserId === ownerUserId && (!brandId || article.brandId === brandId))
+				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+				.map(toListItem);
 		},
 		async deleteArticle(ownerUserId, id) {
 			const article = articles.get(id);

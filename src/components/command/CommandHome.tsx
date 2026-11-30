@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { CircleCheck, ListChecks, TriangleAlert, Workflow } from 'lucide-react';
 import { ActionCard } from './ActionCard';
 import { CapabilityCard } from './CapabilityCard';
 import { MetricCard } from './MetricCard';
@@ -44,40 +46,65 @@ const LAUNCHER = [
 ];
 
 export function CommandHome() {
-	const { data, error } = useWorkspaceOperations();
+	const { data, error, reload } = useWorkspaceOperations();
+	const [campaignError, setCampaignError] = useState('');
+	const [saving, setSaving] = useState(false);
 	const brand = data?.brandName ?? 'your workspace';
 	const view = data?.view;
+
+	async function setCampaign(action: 'pause_operation' | 'resume_operation') {
+		if (!data?.campaignId || !data.brandId) return;
+		setSaving(true);
+		setCampaignError('');
+		const response = await fetch('/api/campaigns', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action, brandId: data.brandId, campaignId: data.campaignId }),
+		});
+		setSaving(false);
+		if (!response.ok) {
+			setCampaignError('The campaign status did not change.');
+			return;
+		}
+		reload();
+	}
 
 	return (
 		<section className="space-y-8" aria-label="Command centre">
 			<div className="command-hero rounded-2xl border border-edge p-6">
 				<PageHeader
 					eyebrow="CRISP Command"
-					title={`${greeting()}. ${view?.campaign.paused ? `${brand} is paused.` : `Here’s what’s happening with ${brand}.`}`}
-					description={view?.campaign.paused
-						? 'The campaign is not starting new work, and publishing is off unless the workspace says otherwise. Decisions already recorded still need a person.'
-						: 'CRISP has recorded opportunities and work that may need a decision. It does not publish on its own.'}
+					title={`${greeting()}. Here’s what’s happening with ${brand}.`}
+					description="Campaign status stays visible below. Publishing stays a separate permission, and CRISP does not publish on its own."
 				/>
 			</div>
 			{error ? <p className="card border-danger/70 p-4 text-sm" role="alert">{error}</p> : null}
+			{campaignError ? <p className="card border-danger/70 p-4 text-sm" role="alert">{campaignError}</p> : null}
 			{!view && !error ? <div className="grid gap-3 sm:grid-cols-3" aria-busy="true"><div className="card-info h-20 animate-pulse" /><div className="card-info h-20 animate-pulse" /><div className="card-info h-20 animate-pulse" /></div> : null}
 			{view ? (
 				<>
-					<div className="flex flex-wrap gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<StatusBadge label={view.campaign.paused ? 'Campaign paused' : 'Campaign active'} tone={view.campaign.paused ? 'warning' : 'success'} />
 						<StatusBadge label={view.campaign.publishingEnabled ? 'Autonomous publishing on' : 'Autonomous publishing off'} tone={view.campaign.publishingEnabled ? 'danger' : 'info'} />
+						{data?.campaignId ? (
+							<button type="button" className="btn" disabled={saving} onClick={() => setCampaign(view.campaign.paused ? 'resume_operation' : 'pause_operation')}>
+								{saving ? 'Updating…' : view.campaign.paused ? 'Resume campaign' : 'Pause campaign'}
+							</button>
+						) : null}
+						{data?.campaignName ? <span className="text-sm text-text-soft">{data.campaignName}</span> : null}
 					</div>
 					<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-						<MetricCard href="/campaigns#approved" icon="◎" title="Opportunities" value={view.metrics.approved} detail="Approved topics that have not been started." />
-						<MetricCard href="/workflows" icon="↪" title="Active work" value={view.metrics.production} detail={view.metrics.production ? 'Workflows currently running.' : 'Nothing is running. A paused campaign does not start work.'} />
-						<MetricCard href="/inbox" icon="!" title="Needs attention" value={view.metrics.attention} detail="Approvals, failures and decisions waiting for a person." />
-						<MetricCard href="/content/published" icon="✓" title="Completed work" value={view.metrics.published} detail="Articles recorded as published. Drafts are not counted here." />
+						<MetricCard href="/campaigns#approved" icon={<ListChecks size={18} />} title="Approved opportunities" value={view.metrics.approved} detail="Approved topics that have not been started." />
+						<MetricCard href="/workflows" icon={<Workflow size={18} />} title="Work in progress" value={view.metrics.production} detail={view.metrics.production ? 'Workflows currently running.' : 'Nothing is running right now.'} />
+						<MetricCard href="/inbox" icon={<TriangleAlert size={18} />} title="Awaiting your attention" value={view.metrics.attention} detail="Blocked work, failed jobs, and articles waiting for approval." />
+						<MetricCard href="/content/published" icon={<CircleCheck size={18} />} title="Published articles" value={view.metrics.published} detail="Articles recorded as published. Drafts are not counted here." />
 					</div>
 					<div className="space-y-3">
 						<div className="flex flex-wrap items-end justify-between gap-2">
 							<h2 className="text-xl font-semibold">Your priorities</h2>
 							<Link className="text-link text-sm" href="/inbox">Open in the inbox</Link>
 						</div>
+						{view.actions.length > 4 ? <p className="text-sm text-text-soft">Showing 4 of {view.actions.length}. The count above includes every item waiting for a decision.</p> : null}
 						{view.actions.length ? view.actions.slice(0, 4).map((item) => (
 							<ActionCard key={item.id} title={item.title} detail={item.detail} status={statusForAction(item.detail)} href={item.href} action={actionLabel(item.detail)} />
 						)) : <p className="card-info text-sm text-text-soft">Nothing is waiting for a decision.</p>}

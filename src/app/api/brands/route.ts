@@ -29,9 +29,9 @@ const ROLLUP_FIELD_NAMES = {
 	published_count: BRANDPROFILES_ROLLUP_FIELDS.published_count.name,
 } as const;
 
-async function workspaceBrandResponse(userId: string) {
+async function workspaceBrandResponse(userId: string, known?: Awaited<ReturnType<ReturnType<typeof getIntelligenceStore>['listBrandBrains']>>) {
 	try {
-		const brains = await getIntelligenceStore().listBrandBrains(userId);
+		const brains = known ?? await getIntelligenceStore().listBrandBrains(userId);
 		const profiles = brains.map((brain) => ({
 			id: brain.airtableBrandId || brain.id,
 			client_name: brain.identity?.name || 'Workspace',
@@ -49,8 +49,8 @@ async function workspaceBrandResponse(userId: string) {
 			profiles,
 			source: 'workspace',
 			integration: {
-				airtable: 'missing_configuration',
-				detail: 'Brand profiles from the connected source are not configured. These names come from CRISP workspace records.',
+				airtable: 'not_called',
+				detail: 'These names come from CRISP workspace records. The connected profile source is not called during navigation.',
 			},
 		});
 	} catch (error) {
@@ -87,7 +87,12 @@ export async function GET(req: Request) {
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 		}
 
+		const source = new URL(req.url).searchParams.get('source');
 		const TABLE_ID = process.env.AIRTABLE_BRANDPROFILES_TABLE;
+		if (source !== 'airtable') {
+			const brains = await getIntelligenceStore().listBrandBrains(user.id);
+			if (brains.length > 0 || !TABLE_ID) return workspaceBrandResponse(user.id, brains);
+		}
 
 		if (!TABLE_ID) {
 			return workspaceBrandResponse(user.id);

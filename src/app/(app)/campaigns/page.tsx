@@ -82,7 +82,10 @@ export default function CampaignsPage() {
 		if (!id) return;
 		setPending('load');
 		setError('');
-		const response = await fetch(`/api/campaigns?brandId=${encodeURIComponent(id)}`);
+		const [response, articles] = await Promise.all([
+			fetch(`/api/campaigns?brandId=${encodeURIComponent(id)}`),
+			fetch(`/api/articles?brandId=${encodeURIComponent(id)}&pageSize=50&view=all`),
+		]);
 		const body = await response.json();
 		setPending('');
 		if (!response.ok) {
@@ -95,7 +98,6 @@ export default function CampaignsPage() {
 		if (next.operations?.publishingTimezone) setPublishingTimezone(next.operations.publishingTimezone);
 		if (typeof next.operations?.minimumScore === 'number') setMinimumScore(next.operations.minimumScore);
 		if (typeof next.operations?.indexingMonitoring === 'boolean') setIndexingMonitoring(next.operations.indexingMonitoring);
-		const articles = await fetch(`/api/articles?brandId=${encodeURIComponent(id)}&pageSize=50`);
 		const listed = await articles.json();
 		setBoard(Array.isArray(listed.articles) ? listed.articles : []);
 	}, []);

@@ -36,8 +36,7 @@ import {
 	recommendArticleStructure,
 	relatedArticleSlugs,
 	splitLines,
-	toListItem,
-	matchesArticleView,
+	matchesListView,
 	type ArticleListItem,
 } from '@/lib/articles/meta';
 import { critiqueDraft, emptyEditorialDesk, planFromFeedback, reconcileCritique, type RevisionProposal } from '@/lib/articles/editorialDesk';
@@ -223,9 +222,9 @@ function assertEditable(article: ArticleRecord, action: string) {
 }
 
 export async function listWorkspaceArticles(ownerUserId: string, input?: { brandId?: string; view?: string }): Promise<ArticleListItem[]> {
-	const articles = await getNativeContentStore().listArticles(ownerUserId, input?.brandId);
+	const cards = await getNativeContentStore().listArticleCards(ownerUserId, input?.brandId);
 	const view = input?.view || 'all';
-	return articles.filter((article) => matchesArticleView(article, view)).map(toListItem);
+	return cards.filter((item) => matchesListView(item, view));
 }
 
 export async function listFailedArticleJobs(ownerUserId: string, brandId?: string) {
