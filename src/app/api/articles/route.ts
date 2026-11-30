@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 		const view = url.searchParams.get('view') || 'all';
 		const [listed, failedJobs] = await Promise.all([
 			listWorkspaceArticles(userId, { brandId, view }),
-			listFailedArticleJobs(userId, brandId),
+			view === 'failed' ? listFailedArticleJobs(userId, brandId) : Promise.resolve([]),
 		]);
 		const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
 		const sort = url.searchParams.get('sort') ?? 'updated';

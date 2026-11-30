@@ -1,75 +1,43 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { productionCapacity } from '@/lib/campaigns/productionPolicy';
-import { buildContentOverview, type OverviewArticle, type OverviewJob, type OverviewOpportunity } from '@/lib/content/overview';
-
-type Brand = { id: string; name: string };
-type Operations = { paused?: boolean; autonomousPublishingEnabled?: boolean; weeklyMaximum?: number };
+import { useCallback, useEffect, useState } from 'react';
+import type { OverviewArticle, OverviewJob, OverviewOpportunity } from '@/lib/content/overview';
+import type { buildContentOverview } from '@/lib/content/overview';
 
 export type WorkspaceOperations = {
+	userId: string;
 	brandName: string;
 	brandId: string;
+	campaignId: string | null;
+	campaignName: string | null;
 	view: ReturnType<typeof buildContentOverview>;
 	jobs: OverviewJob[];
 	opportunities: OverviewOpportunity[];
 	articles: OverviewArticle[];
 };
 
-let inflightOperations: Promise<WorkspaceOperations> | null = null;
-
-async function readJson(response: Response): Promise<unknown> {
-	if (!response.ok) throw new Error(response.status === 401 ? 'unauthorized' : 'request failed');
-	return response.json();
-}
-
-function loadOperations(): Promise<WorkspaceOperations> {
-	if (inflightOperations) return inflightOperations;
-	inflightOperations = (async () => {
-		const body = await readJson(await fetch('/api/intelligence/brands')) as { brands?: Brand[] };
-		const brand = (body.brands ?? []).find((item) => /folian/i.test(item.name)) ?? body.brands?.[0];
-		if (!brand) throw new Error('empty');
-		const [queue, listed] = await Promise.all([
-			readJson(await fetch(`/api/campaigns?brandId=${encodeURIComponent(brand.id)}`)),
-			readJson(await fetch(`/api/articles?brandId=${encodeURIComponent(brand.id)}&pageSize=100`)),
-		]) as [{ operations?: Operations; jobs?: OverviewJob[]; opportunities?: OverviewOpportunity[]; campaigns?: Array<{ status?: string }> }, { articles?: OverviewArticle[] }];
-		const operations = queue.operations ?? {};
-		const jobs = queue.jobs ?? [];
-		const opportunities = queue.opportunities ?? [];
-		const articles = Array.isArray(listed.articles) ? listed.articles : [];
-		const capacity = productionCapacity(
-			jobs.flatMap((job) => (job.createdAt ? [{ createdAt: job.createdAt, status: job.status, workType: job.workType }] : [])),
-			Date.now(),
-			operations.weeklyMaximum ?? 0,
-		);
-		const next: WorkspaceOperations = {
-			brandName: brand.name,
-			brandId: brand.id,
-			jobs,
-			opportunities,
-			articles,
-			view: buildContentOverview({
-				paused: operations.paused ?? queue.campaigns?.[0]?.status !== 'active',
-				publishingEnabled: operations.autonomousPublishingEnabled === true,
-				started: capacity.started,
-				remaining: capacity.remaining,
-				nextSlotAt: capacity.nextSlotAt,
-				weeklyMaximum: operations.weeklyMaximum ?? 0,
-				opportunities,
-				jobs,
-				articles,
-			}),
-		};
-		return next;
-	})().finally(() => {
-		inflightOperations = null;
-	});
-	return inflightOperations;
+async function loadOperations(): Promise<WorkspaceOperations> {
+	const response = await fetch('/api/workspace/home', { cache: 'no-store' });
+	const body = await response.json() as Partial<WorkspaceOperations> & { error?: string; brand?: { id: string; name: string } };
+	if (!response.ok || !body.view || !body.brand || !body.userId) throw new Error(body.error || 'request failed');
+	return {
+		userId: body.userId,
+		brandName: body.brand.name,
+		brandId: body.brand.id,
+		campaignId: body.campaignId ?? null,
+		campaignName: body.campaignName ?? null,
+		view: body.view,
+		jobs: body.jobs ?? [],
+		opportunities: body.opportunities ?? [],
+		articles: body.articles ?? [],
+	};
 }
 
 export function useWorkspaceOperations() {
 	const [data, setData] = useState<WorkspaceOperations | null>(null);
 	const [error, setError] = useState('');
+	const [nonce, setNonce] = useState(0);
+	const reload = useCallback(() => setNonce((value) => value + 1), []);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -86,7 +54,7 @@ export function useWorkspaceOperations() {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [nonce]);
 
-	return { data, error };
+	return { data, error, reload };
 }

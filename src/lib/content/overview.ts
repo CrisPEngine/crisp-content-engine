@@ -34,8 +34,8 @@ export function buildContentOverview(input: {
 	const titleFor = (job: OverviewJob) => opportunities.find((item) => item.id === job.opportunityId)?.title ?? 'Article in production';
 	const actions: OverviewLink[] = [
 		...blocked.map((job) => ({ id: `job:${job.id}:attention`, title: titleFor(job), detail: 'Blocked. A person needs to resolve this before production continues.', href: job.articleId ? `/content/articles/${job.articleId}` : '/campaigns#production' })),
+		...failed.map((job) => ({ id: `decision:${job.id}:failed`, title: titleFor(job), detail: job.error || job.note || 'The job failed. It does not use a weekly slot.', href: job.articleId ? `/content/articles/${job.articleId}` : '/campaigns#production' })),
 		...awaitingJobs.map((job) => ({ id: `job:${job.id}:approval`, title: titleFor(job), detail: job.workType === 'metadata' ? 'Awaiting approval of a metadata change. The article body is unchanged.' : 'Awaiting approval.', href: job.articleId ? `/content/articles/${job.articleId}` : '/campaigns#production' })),
-		...approved.map((item) => ({ id: `opportunity:${item.id}`, title: item.title, detail: input.paused ? 'Paused. This opportunity has no scheduled start.' : item.recommendedAction === 'update' ? 'Existing article optimisation. It has not started.' : 'New article. It has not started.', href: '/campaigns#approved' })),
 		...pendingLocal.map((article) => ({ id: `article:${article.id}:local`, title: article.title, detail: 'Published, with local changes pending. The live page has not been updated.', href: `/content/articles/${article.id}` })),
 	];
 	const pipeline = {
@@ -69,7 +69,7 @@ export function buildContentOverview(input: {
 			review: review.length,
 			scheduled: scheduled.length,
 			published: published.length,
-			attention: blocked.length + failed.length,
+			attention: actions.length,
 			indexed: input.indexed ?? null,
 		},
 		actions: actions.slice(0, 8),

@@ -19,7 +19,9 @@ describe('content overview action identities', () => {
 		});
 		const ids = [...view.actions, ...view.activity, ...view.failures].map((item) => item.id);
 		expect(new Set(ids).size).toBe(ids.length);
-		expect(view.actions.map((item) => item.id)).toEqual(['job:job-a:attention', 'job:job-b:approval', 'opportunity:opp-shared']);
+		expect(view.actions.map((item) => item.id)).toEqual(['job:job-a:attention', 'job:job-b:approval']);
+		expect(view.metrics.attention).toBe(view.actions.length);
+		expect(view.metrics.approved).toBe(1);
 		expect(view.actions.filter((item) => item.href === '/content/articles/article-1' && item.title === 'Same title')).toHaveLength(2);
 	});
 });

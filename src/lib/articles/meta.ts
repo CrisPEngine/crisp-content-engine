@@ -575,6 +575,18 @@ export function articleNextStep(article: ArticleRecord): { stage: string; action
 	};
 }
 
+export function matchesListView(item: Pick<ArticleListItem, 'status' | 'archivedAt' | 'scheduleStatus' | 'generationStatus'>, view: string): boolean {
+	if (item.archivedAt) return view === 'archived';
+	if (view === 'archived') return false;
+	if (view === 'drafts') return item.status === 'brief' || item.status === 'draft';
+	if (view === 'review') return item.status === 'review';
+	if (view === 'approved') return item.status === 'approved' && item.scheduleStatus !== 'scheduled';
+	if (view === 'scheduled') return item.scheduleStatus === 'scheduled' || item.scheduleStatus === 'due';
+	if (view === 'published') return item.status === 'published';
+	if (view === 'failed') return item.generationStatus === 'failed';
+	return true;
+}
+
 export function matchesArticleView(article: ArticleRecord, view: string): boolean {
 	const workspace = ensureWorkspace(article);
 	if (article.library?.archivedAt) return view === 'archived';

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 export function MetricCard({
@@ -11,12 +12,12 @@ export function MetricCard({
 	title: string;
 	value: string | number;
 	detail: string;
-	icon: string;
+	icon: ReactNode;
 }) {
 	return (
-		<Link href={href} className="card-nav min-h-36">
+		<Link href={href} className="card-nav min-h-28 p-4">
 			<span className="flex items-start justify-between gap-3">
-				<span aria-hidden="true" className="text-lg">{icon}</span>
+				<span aria-hidden="true" className="text-text-soft">{icon}</span>
 				<span aria-hidden="true" className="text-primary">→</span>
 			</span>
 			<span className="mt-3 block text-[1.75rem] font-semibold leading-none">{value}</span>

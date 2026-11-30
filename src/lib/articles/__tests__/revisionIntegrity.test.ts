@@ -116,8 +116,12 @@ describe('revision integrity and metadata optimisation', () => {
 		});
 		expect(view.metrics.review).toBe(0);
 		expect(view.metrics.published).toBe(1);
+		expect(view.metrics.approved).toBe(1);
+		expect(view.metrics.attention).toBe(1);
+		expect(view.campaign.paused).toBe(true);
 		expect(view.campaign.nextSlotAt).toBeNull();
-		expect(view.actions.some((item) => item.detail.includes('no scheduled start'))).toBe(true);
+		expect(view.actions.some((item) => item.id.startsWith('opportunity:'))).toBe(false);
+		expect(view.actions.some((item) => item.title.includes('ChatGPT'))).toBe(true);
 		expect(view.actions.some((item) => item.title.includes('QA'))).toBe(false);
 		const content = APP_NAV.find((item) => item.label === 'Content');
 		const intelligence = APP_NAV.find((item) => item.label === 'Intelligence');

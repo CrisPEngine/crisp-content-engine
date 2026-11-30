@@ -1,4 +1,5 @@
 import { getSupabaseService } from '@/lib/supabaseService';
+import type { ArticleListItem } from '@/lib/articles/meta';
 import type { ArticleRecord } from '@/lib/articles/types';
 import type { AssetVisionAnalysis } from './assetVisionTypes';
 import type { AssetCollectionRecord, AssetLink, AssetSelectionSignal, ContentAssetRecord } from './types';
@@ -6,6 +7,10 @@ import type { NativeContentStore } from './store';
 
 function db() {
 	return getSupabaseService();
+}
+
+function textValue(value: unknown): string {
+	return typeof value === 'string' ? value : '';
 }
 
 function assetFromRow(row: Record<string, unknown>): ContentAssetRecord {
@@ -313,6 +318,44 @@ export function createSupabaseNativeContentStore(): NativeContentStore {
 			const { data, error } = await query;
 			if (error) throw new Error(error.message);
 			return (data ?? []).map((row) => row.document as ArticleRecord);
+		},
+		async listArticleCards(ownerUserId, brandId) {
+			let query = db().from('articles').select('id, brand_id, updated_at, title:document->>title, topic:document->>topic, status:document->>status, word_count:document->>wordCount, destination:document->workspace->>destinationId, content_type:document->workspace->>contentType, schedule_status:document->workspace->schedule->>status, working_title:document->workspace->>workingTitle, assigned_model:document->workspace->>assignedModel, assigned_role:document->workspace->>assignedModelRole, editorial_status:document->workspace->editorial->>status, generation_status:document->workspace->generation->>status, generation_error:document->workspace->generation->>error, revision_number:document->workspace->revision->>number, cms_last_sync:document->workspace->cms->>lastSyncAt, cms_last_error:document->workspace->cms->>lastError, approval_status:document->approval->>status, archived_at:document->library->>archivedAt, canonical_url:document->library->>canonicalUrl, publication_url:document->publication->>url, publication_state:document->library->publication->>state, publication_error:document->library->publication->>error, local_changes:document->workspace->cms->sync->>localChangesPending, cms_state:document->workspace->cms->sync->>state, remote_status:document->workspace->cms->>remoteStatus, category:document->categories->>0').eq('owner_user_id', ownerUserId).order('updated_at', { ascending: false });
+			if (brandId) query = query.eq('brand_id', brandId);
+			const { data, error } = await query;
+			if (error) throw new Error(error.message);
+			return (data ?? []).map((row) => {
+				const schedule = textValue(row.schedule_status);
+				const approval = textValue(row.approval_status);
+				const archivedAt = textValue(row.archived_at) || null;
+				return {
+					id: String(row.id),
+					brandId: String(row.brand_id),
+					title: textValue(row.title) || textValue(row.working_title) || textValue(row.topic) || 'Untitled article',
+					destination: textValue(row.destination) || null,
+					category: textValue(row.category) || null,
+					contentType: textValue(row.content_type) || 'article',
+					status: textValue(row.status),
+					scheduleStatus: schedule,
+					wordCount: Number(row.word_count ?? 0) || 0,
+					updatedAt: row.updated_at ? String(row.updated_at) : '',
+					assignedModel: textValue(row.assigned_model) || textValue(row.assigned_role) || null,
+					editorialStatus: textValue(row.editorial_status),
+					publishedUrl: textValue(row.publication_url) || null,
+					generationStatus: textValue(row.generation_status) || 'idle',
+					generationError: textValue(row.generation_error) || null,
+					revisionNumber: row.revision_number == null || row.revision_number === '' ? null : Number(row.revision_number),
+					submittedToCms: Boolean(row.cms_last_sync) && !row.cms_last_error,
+					approved: approval === 'approved',
+					archivedAt,
+					contentStage: archivedAt ? 'archived' : textValue(row.status),
+					canonicalUrl: textValue(row.canonical_url) || textValue(row.publication_url) || null,
+					publicationPhase: textValue(row.publication_state) || (schedule === 'scheduled' || schedule === 'due' ? 'scheduled' : approval === 'approved' ? 'approved' : 'ready_for_approval'),
+					publicationError: textValue(row.publication_error) || null,
+					localChangesPending: String(row.local_changes) === 'true',
+					cmsState: textValue(row.cms_state) || textValue(row.remote_status) || null,
+				} as ArticleListItem;
+			});
 		},
 		async deleteArticle(ownerUserId, id) {
 			const { error } = await db().from('articles').delete().eq('owner_user_id', ownerUserId).eq('id', id);

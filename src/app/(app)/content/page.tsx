@@ -1,54 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { productionCapacity } from '@/lib/campaigns/productionPolicy';
-import { buildContentOverview, type OverviewArticle, type OverviewJob, type OverviewOpportunity } from '@/lib/content/overview';
 import { PageHeader } from '@/components/command/PageHeader';
 import { StatusBadge } from '@/components/command/StatusBadge';
 import { WorkflowStepper } from '@/components/command/WorkflowStepper';
-
-type Brand = { id: string; name: string };
-type Operations = { paused?: boolean; autonomousPublishingEnabled?: boolean; weeklyMaximum?: number; mode?: string; costUsd?: number };
+import { useWorkspaceOperations } from '@/components/command/useWorkspaceOperations';
 
 export default function ContentOverviewPage() {
-	const [brandId, setBrandId] = useState('');
-	const [error, setError] = useState('');
-	const [view, setView] = useState<ReturnType<typeof buildContentOverview> | null>(null);
-
-	useEffect(() => {
-		fetch('/api/intelligence/brands')
-			.then((response) => response.json())
-			.then(async (body: { brands?: Brand[] }) => {
-				const folian = (body.brands ?? []).find((brand) => /folian/i.test(brand.name)) ?? body.brands?.[0];
-				if (!folian) return;
-				setBrandId(folian.id);
-				const [queue, listed] = await Promise.all([
-					fetch(`/api/campaigns?brandId=${encodeURIComponent(folian.id)}`).then((response) => response.json()),
-					fetch(`/api/articles?brandId=${encodeURIComponent(folian.id)}&pageSize=100`).then((response) => response.json()),
-				]);
-				const operations = (queue.operations ?? {}) as Operations;
-				const jobs = (queue.jobs ?? []) as OverviewJob[];
-				const capacity = productionCapacity(jobs.flatMap((job) => job.createdAt ? [{ createdAt: job.createdAt, status: job.status, workType: job.workType }] : []), Date.now(), operations.weeklyMaximum ?? 0);
-				setView(buildContentOverview({
-					paused: operations.paused ?? queue.campaigns?.[0]?.status !== 'active',
-					publishingEnabled: operations.autonomousPublishingEnabled === true,
-					started: capacity.started,
-					remaining: capacity.remaining,
-					nextSlotAt: capacity.nextSlotAt,
-					weeklyMaximum: operations.weeklyMaximum ?? 0,
-					opportunities: (queue.opportunities ?? []) as OverviewOpportunity[],
-					jobs,
-					articles: (Array.isArray(listed.articles) ? listed.articles : []) as OverviewArticle[],
-				}));
-			})
-			.catch(() => setError('Content operations could not be loaded.'));
-	}, []);
+	const { data, error } = useWorkspaceOperations();
+	const view = data?.view ?? null;
 
 	return (
 		<div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
 			<PageHeader eyebrow="Content" title="Article overview" description="This page measures articles only. Social posts, email, and other formats are not included. Drafts, approval, and publication stay separate." />
 			{error ? <p className="card border-danger/60 p-3 text-sm" role="alert">{error}</p> : null}
-			{brandId && view ? null : <p className="text-sm">Loading the content queue…</p>}
+			{!view && !error ? <div className="grid gap-3 sm:grid-cols-3" aria-busy="true"><div className="card-info h-20 animate-pulse" /><div className="card-info h-20 animate-pulse" /><div className="card-info h-20 animate-pulse" /></div> : null}
 			{view ? (
 				<>
 					<section className="card-info grid gap-3 text-sm md:grid-cols-4">
