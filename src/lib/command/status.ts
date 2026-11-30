@@ -66,9 +66,10 @@ export function presentArticleHeadline(input: {
 }
 
 export function activityProcess(detail: string): string {
-	if (/published in the cms/i.test(detail)) return 'Publication record';
+	if (/published/i.test(detail)) return 'Publication record';
 	if (/metadata/i.test(detail)) return 'Search preparation';
 	if (/local changes/i.test(detail)) return 'Editorial workspace';
 	if (/review/i.test(detail)) return 'Editorial review';
+	if (/cms draft/i.test(detail)) return 'CMS draft';
 	return 'Content workflow';
 }

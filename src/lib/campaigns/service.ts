@@ -93,10 +93,10 @@ async function persistCandidates(userId: string, brandId: string, candidates: Di
 	return saved;
 }
 
-export async function listContentOpportunities(userId: string, brandId: string): Promise<{ opportunities: ContentOpportunity[]; campaigns: ContentCampaign[]; jobs: import('./types').ProductionJob[]; providers: ReturnType<typeof providerStatus> }> {
+export async function listContentOpportunities(userId: string, brandId: string, options?: { includeEvidence?: boolean }): Promise<{ opportunities: ContentOpportunity[]; campaigns: ContentCampaign[]; jobs: import('./types').ProductionJob[]; providers: ReturnType<typeof providerStatus> }> {
 	const repository = getOpportunityRepository();
 	const [opportunities, campaigns, binding, jobs] = await Promise.all([
-		repository.list(userId, brandId),
+		repository.list(userId, brandId, options),
 		repository.listCampaigns(userId, brandId),
 		repository.getBinding(userId, brandId),
 		repository.listJobs(userId, brandId),

@@ -35,10 +35,11 @@ export async function GET() {
 		const brand = brands.find((item) => /folian/i.test(item.name)) ?? brands[0];
 		if (!brand) return NextResponse.json({ error: 'No workspace is recorded for this account.' }, { status: 404 });
 
+		const jobColumns = 'id, opportunity_id, article_id, stage, status, note, last_error, created_at, work_type:stage_log->-1->>workType';
 		const [campaignResult, opportunityResult, jobResult, articleResult] = await Promise.all([
 			db.from('content_campaigns').select('id, name, status, approval_mode, weekly_capacity, themes, quality_policy').eq('user_id', userId).eq('brand_id', brand.id).order('created_at', { ascending: false }),
 			db.from('content_opportunities').select('id, title, status, recommended_action').eq('user_id', userId).eq('brand_id', brand.id).order('score', { ascending: false }),
-			db.from('content_production_jobs').select('id, opportunity_id, article_id, stage, status, note, last_error, created_at').eq('user_id', userId).eq('brand_id', brand.id).order('updated_at', { ascending: false }),
+			db.from('content_production_jobs').select(jobColumns).eq('user_id', userId).eq('brand_id', brand.id).order('updated_at', { ascending: false }) as unknown as Promise<{ data: Array<Record<string, unknown>> | null; error: { message: string } | null }>,
 			db.from('articles').select('id, updated_at, title:document->>title, status:document->>status, topic:document->>topic, approval_status:document->approval->>status, publication_state:document->library->publication->>state, archived_at:document->library->>archivedAt, schedule_status:document->workspace->schedule->>status, cms_sync_state:document->workspace->cms->sync->>state, remote_status:document->workspace->cms->>remoteStatus, local_changes:document->workspace->cms->sync->>localChangesPending').eq('owner_user_id', userId).eq('brand_id', brand.id).order('updated_at', { ascending: false }),
 		]);
 		const failed = [campaignResult.error, opportunityResult.error, jobResult.error, articleResult.error].find(Boolean);
@@ -67,6 +68,7 @@ export async function GET() {
 			status: text(row.status),
 			note: text(row.note),
 			error: row.last_error ? String(row.last_error) : null,
+			workType: text(row.work_type) || undefined,
 			createdAt: row.created_at ? String(row.created_at) : undefined,
 		}));
 		const articles: OverviewArticle[] = (articleResult.data ?? []).map((row) => {

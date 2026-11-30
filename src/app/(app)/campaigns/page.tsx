@@ -5,6 +5,23 @@ import type { ContentCampaign, ContentOpportunity, DemandClass, EvidenceConfiden
 import { queuePage } from '@/lib/campaigns/queue';
 import { opportunityKind, presentOpportunity } from '@/lib/campaigns/presentation';
 import { productionCapacity, productionHoldReason } from '@/lib/campaigns/productionPolicy';
+import { formatPublishingDays } from '@/lib/operations/autopilot';
+import { approvalDetail, articleIsLive } from '@/lib/content/overview';
+
+type Section = 'overview' | 'opportunities' | 'production' | 'approvals' | 'settings';
+const SECTIONS: Array<{ id: Section; label: string; hash: string }> = [
+	{ id: 'overview', label: 'Overview', hash: '#overview' },
+	{ id: 'opportunities', label: 'Opportunities', hash: '#approved' },
+	{ id: 'production', label: 'Production', hash: '#production' },
+	{ id: 'approvals', label: 'Approvals', hash: '#approvals' },
+	{ id: 'settings', label: 'Settings', hash: '#operations' },
+];
+const WEEKDAY_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
+
+function initialSection(): Section {
+	if (typeof window === 'undefined') return 'overview';
+	return SECTIONS.find((item) => item.hash === window.location.hash)?.id ?? 'overview';
+}
 
 type Brand = { id: string; name: string };
 type Queue = {
@@ -53,13 +70,15 @@ export default function CampaignsPage() {
 	const [topic, setTopic] = useState('');
 	const [title, setTitle] = useState('');
 	const [problem, setProblem] = useState('');
-	const [campaignName, setCampaignName] = useState('');
-	const [capacity, setCapacity] = useState(3);
-	const [budget, setBudget] = useState(1);
-	const [publishingDays, setPublishingDays] = useState('2,4');
-	const [publishingTimezone, setPublishingTimezone] = useState('Asia/Dubai');
-	const [minimumScore, setMinimumScore] = useState(0.7);
-	const [indexingMonitoring, setIndexingMonitoring] = useState(true);
+	const [section, setSection] = useState<Section>(initialSection);
+	const [evidenceLoaded, setEvidenceLoaded] = useState(false);
+	const [newCampaignName, setNewCampaignName] = useState('');
+	const [capacity, setCapacity] = useState<number | null>(null);
+	const [budget, setBudget] = useState<number | null>(null);
+	const [publishingDays, setPublishingDays] = useState('');
+	const [publishingTimezone, setPublishingTimezone] = useState('');
+	const [minimumScore, setMinimumScore] = useState<number | null>(null);
+	const [indexingMonitoring, setIndexingMonitoring] = useState(false);
 	const [openId, setOpenId] = useState<string | null>(null);
 	const [q, setQ] = useState('');
 	const [demand, setDemand] = useState<DemandClass | ''>('');
@@ -72,18 +91,18 @@ export default function CampaignsPage() {
 	const [selected, setSelected] = useState<string[]>([]);
 	const [from, setFrom] = useState('');
 	const [to, setTo] = useState('');
-	const [board, setBoard] = useState<Array<{ id: string; title: string; publicationPhase?: string; publicationError?: string | null; status: string }>>([]);
+	const [board, setBoard] = useState<Array<{ id: string; title: string; publicationPhase?: string; publicationError?: string | null; status: string; localChangesPending?: boolean; cmsState?: string | null }>>([]);
 	const [connection, setConnection] = useState<{
 		searchConsole?: { state?: string; property?: string | null; retrievedAt?: string | null; error?: string | null; queryCount?: number; pageCount?: number };
 		analytics?: { state?: string; property?: string | null; retrievedAt?: string | null; error?: string | null; keyEvents?: string | null; organic?: { sessions?: number | null } | null };
 	} | null>(null);
 
-	const load = useCallback(async (id: string) => {
+	const load = useCallback(async (id: string, scope: 'summary' | 'full' = 'summary') => {
 		if (!id) return;
 		setPending('load');
 		setError('');
 		const [response, articles] = await Promise.all([
-			fetch(`/api/campaigns?brandId=${encodeURIComponent(id)}`),
+			fetch(`/api/campaigns?brandId=${encodeURIComponent(id)}${scope === 'summary' ? '&scope=summary' : ''}`),
 			fetch(`/api/articles?brandId=${encodeURIComponent(id)}&pageSize=50&view=all`),
 		]);
 		const body = await response.json();
@@ -94,10 +113,16 @@ export default function CampaignsPage() {
 		}
 		const next = body as Queue;
 		setQueue(next);
-		if (next.operations?.publishingDays?.length) setPublishingDays(next.operations.publishingDays.join(','));
-		if (next.operations?.publishingTimezone) setPublishingTimezone(next.operations.publishingTimezone);
-		if (typeof next.operations?.minimumScore === 'number') setMinimumScore(next.operations.minimumScore);
-		if (typeof next.operations?.indexingMonitoring === 'boolean') setIndexingMonitoring(next.operations.indexingMonitoring);
+		setEvidenceLoaded(scope === 'full');
+		const operation = next.operations;
+		if (operation) {
+			setCapacity(operation.weeklyMaximum);
+			setBudget(operation.maxCostUsdPerArticle);
+			setPublishingDays((operation.publishingDays ?? []).join(','));
+			setPublishingTimezone(operation.publishingTimezone ?? '');
+			setMinimumScore(typeof operation.minimumScore === 'number' ? operation.minimumScore : null);
+			setIndexingMonitoring(operation.indexingMonitoring === true);
+		}
 		const listed = await articles.json();
 		setBoard(Array.isArray(listed.articles) ? listed.articles : []);
 	}, []);
@@ -115,8 +140,15 @@ export default function CampaignsPage() {
 	}, []);
 
 	useEffect(() => {
-		if (brandId) void load(brandId);
+		if (brandId) void load(brandId, 'summary');
 	}, [brandId, load]);
+
+	function showSection(next: Section) {
+		setSection(next);
+		const hash = SECTIONS.find((item) => item.id === next)?.hash ?? '#overview';
+		window.history.replaceState(null, '', hash);
+		if (next === 'opportunities' && brandId && !evidenceLoaded) void load(brandId, 'full');
+	}
 
 	async function post(action: string, extra: Record<string, unknown>, pendingLabel: string, success: string) {
 		setPending(pendingLabel);
@@ -135,7 +167,7 @@ export default function CampaignsPage() {
 		}
 		setNotice(success);
 		if (action === 'test_analytics') setConnection(body.test ?? null);
-		await load(brandId);
+		await load(brandId, evidenceLoaded ? 'full' : 'summary');
 	}
 
 	function providerLabel(state: string): string {
@@ -146,18 +178,53 @@ export default function CampaignsPage() {
 	}
 
 	const busy = pending !== '';
+	const currentCampaign = (queue?.campaigns ?? []).find((item) => item.status === 'active') ?? queue?.campaigns?.[0] ?? null;
+	const paused = queue?.operations?.paused ?? currentCampaign?.status !== 'active';
+	const usage = queue?.operations ? productionCapacity(queue.jobs ?? [], Date.now(), queue.operations.weeklyMaximum) : null;
+	const publishedCount = board.filter((article) => articleIsLive(article)).length;
+	const savedDays = (queue?.operations?.publishingDays ?? []).join(',');
+	const savedScore = typeof queue?.operations?.minimumScore === 'number' ? queue.operations.minimumScore : null;
+	const settingsDirty = Boolean(queue?.operations && capacity !== null && budget !== null && (
+		capacity !== queue.operations.weeklyMaximum
+		|| budget !== queue.operations.maxCostUsdPerArticle
+		|| publishingDays !== savedDays
+		|| publishingTimezone !== (queue.operations.publishingTimezone ?? '')
+		|| minimumScore !== savedScore
+		|| indexingMonitoring !== (queue.operations.indexingMonitoring === true)
+	));
+	const selectedDays = publishingDays.split(/[\s,]+/).map((day) => Number(day)).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
+	const decisions = board.flatMap((article) => {
+		const job = (queue?.jobs ?? []).find((item) => item.articleId === article.id && (item.status === 'ready_for_approval' || item.status === 'needs_attention' || item.status === 'failed'));
+		if (!job && !article.localChangesPending && article.status !== 'review') return [];
+		const detail = job
+			? approvalDetail(job, article)
+			: article.localChangesPending
+				? 'Published, with local changes pending. The live page has not been updated.'
+				: 'Draft awaiting review. Nothing has been published.';
+		return [{ id: article.id, title: article.title, detail }];
+	});
+	function toggleDay(day: number) {
+		const next = selectedDays.includes(day) ? selectedDays.filter((item) => item !== day) : [...selectedDays, day].sort((left, right) => left - right);
+		setPublishingDays(next.join(','));
+	}
+	function confirmCampaign(action: 'pause_operation' | 'resume_operation') {
+		if (!currentCampaign) return;
+		const message = action === 'resume_operation'
+			? `Resume ${currentCampaign.name}? New work can start. Publishing stays off.`
+			: `Pause ${currentCampaign.name}? Work already recorded stays in place. Nothing is published.`;
+		if (!window.confirm(message)) return;
+		void post(action, { campaignId: currentCampaign.id }, currentCampaign.id, action === 'resume_operation' ? 'Campaign resumed. Publishing stays off.' : 'Campaign paused. Nothing was published.');
+	}
 	return (
 		<div className="mx-auto max-w-6xl space-y-6 p-4">
 			<header>
 				<p className="text-sm font-medium text-text-soft">Campaigns</p>
-				<h1 className="text-[1.75rem] font-semibold">Campaigns</h1>
-				<p className="text-base text-text-soft">A campaign is the schedule and limits for this workspace. Opportunities, production jobs, and article decisions are listed separately below. This page does not publish.</p>
+				<h1 className="text-[1.75rem] font-semibold">{currentCampaign?.name ?? 'Campaigns'}</h1>
+				<p className="text-base text-text-soft">{brands.find((brand) => brand.id === brandId)?.name ?? 'Workspace'} · This page does not publish.</p>
 				<nav className="mt-3 flex flex-wrap gap-2 text-sm" aria-label="Campaign sections">
-					<a className="btn" href="#operations">Campaign settings</a>
-					<a className="btn" href="#approved">Opportunities</a>
-					<a className="btn" href="#production">Production jobs</a>
-					<a className="btn" href="/inbox">Open decisions</a>
-					<a className="btn" href="/workflows">View workflows</a>
+					{SECTIONS.map((item) => (
+						<button key={item.id} className="btn" type="button" aria-pressed={section === item.id} onClick={() => showSection(item.id)}>{item.label}</button>
+					))}
 				</nav>
 			</header>
 			<label className="block text-sm">
@@ -170,36 +237,31 @@ export default function CampaignsPage() {
 				{error ? <p className="card border-danger/60 p-3 text-sm" role="alert">{error}</p> : null}
 				{notice ? <p className="card p-3 text-sm" role="status">{notice}</p> : null}
 			</div>
-			<section className="grid gap-3 md:grid-cols-3">
-				{(queue?.providers ?? []).map((provider) => (
-					<article key={provider.id} className="card p-3 text-sm">
-						<p className="font-medium">{provider.label}</p>
-						<p className={provider.state === 'available' || provider.state === 'connected' ? 'text-accent' : 'text-warning'}>{providerLabel(provider.state)}</p>
-						{provider.property ? <p>Property {provider.property}</p> : null}
-						{provider.lastSuccessAt ? <p>Last successful retrieval {provider.lastSuccessAt}</p> : null}
-						{provider.error ? <p role="alert">{provider.error}</p> : null}
-						<details className="mt-2">
-							<summary className="cursor-pointer text-link">Technical details</summary>
-							<p className="mt-1 text-text-soft">{provider.detail}</p>
-						</details>
-					</article>
-				))}
-			</section>
-			<details className="card space-y-3 p-4 text-sm">
-				<summary className="cursor-pointer font-medium">Connection diagnostics</summary>
-				<h2 className="mt-3 font-medium">Test Google connections</h2>
-				<p className="text-text-soft">This reads Search Console and GA4 for the selected brand only. It does not create opportunities or articles.</p>
-				<button className="btn" type="button" disabled={busy || !brandId} onClick={() => void post('test_analytics', {}, 'test', 'Connection test finished. No opportunities or articles were created.')}>{pending === 'test' ? 'Testing connection…' : 'Run read-only connection test'}</button>
-				{connection ? (
-					<div className="space-y-1">
-						<p>Search Console: {connection.searchConsole?.state} · {connection.searchConsole?.property ?? 'no property'} · {connection.searchConsole?.queryCount ?? 0} queries · {connection.searchConsole?.pageCount ?? 0} pages{connection.searchConsole?.retrievedAt ? ` · ${connection.searchConsole.retrievedAt}` : ''}</p>
-						{connection.searchConsole?.error ? <p role="alert">{connection.searchConsole.error}</p> : null}
-						<p>Google Analytics: {connection.analytics?.state} · {connection.analytics?.property ?? 'no property'} · key events {connection.analytics?.keyEvents ?? 'not requested'} · organic sessions {connection.analytics?.organic?.sessions ?? 'unavailable'}{connection.analytics?.retrievedAt ? ` · ${connection.analytics.retrievedAt}` : ''}</p>
-						{connection.analytics?.error ? <p role="alert">{connection.analytics.error}</p> : null}
+			{section === 'overview' && queue?.operations && usage ? (
+				<section className="space-y-4">
+					<div className="flex flex-wrap items-center gap-2">
+						<span className="card px-3 py-1 text-sm">{paused ? 'Paused' : 'Active'}</span>
+						<span className="card px-3 py-1 text-sm">{queue.operations.autonomousPublishingEnabled ? 'Autonomous publishing on' : 'Publishing requires approval'}</span>
+						{currentCampaign ? (
+							<button className="btn" type="button" disabled={busy} onClick={() => confirmCampaign(paused ? 'resume_operation' : 'pause_operation')}>
+								{paused ? 'Resume campaign' : 'Pause campaign'}
+							</button>
+						) : null}
 					</div>
-				) : null}
-			</details>
-			<section className="card space-y-3 p-4 text-sm">
+					<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+						<p className="card p-4"><span className="block text-sm text-text-soft">Weekly target</span><span className="text-2xl font-semibold">{usage.started} of {queue.operations.weeklyMaximum}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Approved opportunities</span><span className="text-2xl font-semibold">{queue.operations.planned ?? 0}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Running jobs</span><span className="text-2xl font-semibold">{queue.operations.inProduction}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Blocked jobs</span><span className="text-2xl font-semibold">{queue.operations.attention}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Outstanding approvals</span><span className="text-2xl font-semibold">{queue.operations.awaitingApproval}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Published articles</span><span className="text-2xl font-semibold">{publishedCount}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Next execution</span><span className="text-base font-medium">{paused ? 'Paused. Nothing is scheduled.' : usage.nextSlotAt ? new Date(usage.nextSlotAt).toLocaleString() : 'A production slot is open.'}</span></p>
+						<p className="card p-4"><span className="block text-sm text-text-soft">Publishing days</span><span className="text-base font-medium">{formatPublishingDays(queue.operations.publishingDays)}{queue.operations.publishingTimezone ? ` · ${queue.operations.publishingTimezone}` : ''}</span></p>
+					</div>
+					<p className="text-sm text-text-soft">{productionHoldReason({ paused, remaining: usage.remaining, concurrent: queue.operations.inProduction, maxConcurrent: queue.operations.maxConcurrentJobs ?? 1, nextSlotAt: usage.nextSlotAt })} Production jobs are the same records shown in Workflows and Inbox.</p>
+				</section>
+			) : null}
+			{section === 'opportunities' ? <section className="card space-y-3 p-4 text-sm">
 				<h2 className="font-medium">Find evidence for an opportunity</h2>
 				<div className="flex flex-wrap gap-2">
 					<input className="input min-w-0 flex-1" value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Topic or query" aria-label="Topic or query" />
@@ -209,106 +271,103 @@ export default function CampaignsPage() {
 					<button className="btn" type="button" disabled={busy} onClick={() => void post('discover', { source: 'themes' }, 'themes', 'Approved themes were saved as strategic suggestions, not as measured demand.')}>{pending === 'themes' ? 'Reading themes…' : 'Use approved themes'}</button>
 					<button className="btn" type="button" disabled={busy} onClick={() => void post('discover', { source: 'market' }, 'market', 'External research was saved as inferred demand. No keyword volume was added.')}>{pending === 'market' ? 'Researching the market…' : 'Research beyond Search Console'}</button>
 				</div>
-			</section>
-			<section className="card space-y-3 p-4 text-sm">
-				<h2 className="font-medium">Campaign</h2>
-				<p className="text-text-soft">Auto-publish cannot be turned on here. Capacity is the most that may be published when validated articles exist.</p>
-				<div className="flex flex-wrap gap-2">
-					<input className="input" value={campaignName} onChange={(event) => setCampaignName(event.target.value)} placeholder="Campaign name" aria-label="Campaign name" />
-					<label>Up to <input className="input w-20" type="number" min={0} value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} aria-label="Maximum articles per week" /> per week</label>
-					<button className="btn" type="button" disabled={busy || !campaignName.trim()} onClick={() => void post('create_campaign', { name: campaignName, weeklyCapacity: capacity, approvalMode: 'auto_draft', objective: 'Validate opportunities before drafting.', audience: 'The brand audience' }, 'campaign', 'Campaign saved in auto-draft. Publishing remains manual.')}>{pending === 'campaign' ? 'Saving campaign…' : 'Save auto-draft campaign'}</button>
-				</div>
-				{(queue?.campaigns ?? []).map((campaign) => (
-					<p key={campaign.id}>{campaign.name} · {campaign.approvalMode.replace('_', ' ')} · up to {campaign.weeklyCapacity} a week · auto-publish {campaign.autoPublishEnabled ? 'on' : 'off'}</p>
-				))}
-			</section>
-			<section id="operations" className="card space-y-3 p-4 text-sm">
-				<h2 className="font-medium">Campaign settings</h2>
-				<p className="text-text-soft">Save limits separately from pausing the campaign. Resume does not publish, and autonomous publishing stays off.</p>
-				{queue?.operations ? (
-					<div className="grid gap-2 md:grid-cols-4">
-						<p>Mode {queue.operations.mode.replaceAll('_', ' ')} · {queue.operations.paused ? 'paused' : 'running'}</p>
-						<p>Planned {queue.operations.planned ?? 0}</p>
-						<p>Generating {queue.operations.inProduction}</p>
-						<p>Awaiting approval {queue.operations.awaitingApproval}</p>
-						<p>Needs attention {queue.operations.attention}</p>
-						<p>Model cost ${queue.operations.costUsd.toFixed(2)}</p>
-						<p>Publishing {queue.operations.autonomousPublishingEnabled ? 'on' : 'off'}</p>
-						<p>{queue.operations.label ?? 'Paused'}. {queue.operations.publishingDays?.length ? `Publishing days ${queue.operations.publishingDays.join(', ')} in ${queue.operations.publishingTimezone ?? 'UTC'}.` : 'No fixed publishing days are configured.'}</p>
-						<p>{queue.operations.indexingMonitoring ? 'Indexing is monitored. A sitemap listing is not treated as indexed.' : 'Indexing monitoring is off.'}</p>
-						<p>Last worker run {queue.operations.lastRun?.at ? new Date(queue.operations.lastRun.at).toLocaleString() : 'not recorded'}{queue.operations.lastRun?.ok === false ? ` · failed${queue.operations.lastRun.error ? `: ${queue.operations.lastRun.error}` : ''}` : ''}</p>
+			</section> : null}
+			{section === 'settings' && currentCampaign && capacity !== null && budget !== null ? (
+			<section id="operations" className="card space-y-4 p-4 text-sm">
+				<h2 className="font-medium">Settings for {currentCampaign.name}</h2>
+				<p className="text-text-soft">{settingsDirty ? 'These fields have unsaved edits.' : 'These fields match the saved campaign.'} Saving does not publish, and it does not change whether the campaign is paused.</p>
+				<p><span className="text-text-soft">Saved status. </span>{paused ? 'Paused' : 'Active'} · approval before drafting · autonomous publishing off · {currentCampaign.weeklyCapacity} articles a week on the campaign record, {queue?.operations?.weeklyMaximum} in the saved schedule.</p>
+				<label className="block">Articles to start each week
+					<input className="input mt-1 w-28" type="number" min={0} max={14} value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} aria-label="Weekly production maximum" />
+					<span className="mt-1 block text-text-soft">Saved value: {queue?.operations?.weeklyMaximum}. This limits new production. It does not publish articles.</span>
+				</label>
+				<label className="block">Model budget per article
+					<input className="input mt-1 w-28" type="number" min={0.1} max={5} step={0.1} value={budget} onChange={(event) => setBudget(Number(event.target.value))} aria-label="Maximum model budget per article" />
+					<span className="mt-1 block text-text-soft">The most model spend allowed while producing one article. Saved value: ${queue?.operations?.maxCostUsdPerArticle}.</span>
+				</label>
+				<fieldset>
+					<legend>Publishing days</legend>
+					<p className="text-text-soft">Sunday is day 0. Saved days: {formatPublishingDays(queue?.operations?.publishingDays)}. Publishing still requires a separate approval.</p>
+					<div className="mt-2 flex flex-wrap gap-2">
+						{WEEKDAY_NUMBERS.map((day) => (
+							<button key={day} className="btn" type="button" aria-pressed={selectedDays.includes(day)} onClick={() => toggleDay(day)}>{formatPublishingDays([day])}</button>
+						))}
 					</div>
-				) : null}
-				{queue?.operations ? (() => {
-					const capacity = productionCapacity(queue.jobs ?? [], Date.now(), queue.operations.weeklyMaximum);
-					const concurrent = (queue.jobs ?? []).filter((job) => job.status === 'queued' || job.status === 'running').length;
-					const publishedCount = board.filter((article) => article.publicationPhase === 'verified_live' || article.publicationPhase === 'published' || article.status === 'published').length;
-					return <p>{productionHoldReason({ paused: queue.operations.paused, remaining: capacity.remaining, concurrent, maxConcurrent: queue.operations.maxConcurrentJobs ?? 1, nextSlotAt: capacity.nextSlotAt })} Attempted {capacity.attempted ?? capacity.started}. In progress {capacity.inProgress ?? concurrent}. Completed or awaiting approval {capacity.completed}. Published {publishedCount}. Failed {capacity.failed}. Needs attention {capacity.attention ?? 0}, which does not use a slot. {capacity.nextSlotAt ? `Next open slot ${new Date(capacity.nextSlotAt).toLocaleString()}.` : 'A production slot is open.'}</p>;
-				})() : null}
-				{queue?.operations?.themes?.length ? <p>Themes: {queue.operations.themes.join(', ')}</p> : null}
-				{(queue?.operations?.signals ?? []).map((signal) => <p key={signal.title}>{signal.kind}: {signal.title}. {signal.reason}</p>)}
+				</fieldset>
+				<label className="block">Timezone
+					<input className="input mt-1 w-48" value={publishingTimezone} onChange={(event) => setPublishingTimezone(event.target.value)} aria-label="Publishing timezone" placeholder="Asia/Dubai" />
+				</label>
+				<label className="block">Minimum opportunity score
+					<input className="input mt-1 w-28" type="number" min={0} max={1} step={0.05} value={minimumScore ?? ''} onChange={(event) => setMinimumScore(event.target.value === '' ? null : Number(event.target.value))} aria-label="Minimum opportunity score" />
+					<span className="mt-1 block text-text-soft">{savedScore === null ? 'No minimum is saved. The field above is empty until you choose one.' : `Saved value: ${savedScore}. Opportunities below this score are not selected.`}</span>
+				</label>
+				<label className="flex items-center gap-2"><input type="checkbox" checked={indexingMonitoring} onChange={(event) => setIndexingMonitoring(event.target.checked)} /> Monitor whether published pages appear in Search Console. A sitemap listing is not treated as indexed.</label>
+				{queue?.operations?.themes?.length ? <p>Themes used for selection: {queue.operations.themes.join(', ')}</p> : null}
 				<div className="flex flex-wrap gap-2">
-					<label>Up to <input className="input w-20" type="number" min={0} max={14} value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} aria-label="Weekly production maximum" /> per week</label>
-					<label>Budget $<input className="input w-24" type="number" min={0.1} max={5} step={0.1} value={budget} onChange={(event) => setBudget(Number(event.target.value))} aria-label="Maximum model budget per article" /></label>
-					<label>Publishing days <input className="input w-28" value={publishingDays} onChange={(event) => setPublishingDays(event.target.value)} aria-label="Publishing weekdays as 0-6" placeholder="2,4" /></label>
-					<label>Timezone <input className="input w-40" value={publishingTimezone} onChange={(event) => setPublishingTimezone(event.target.value)} aria-label="Publishing timezone" placeholder="Asia/Dubai" /></label>
-					<label>Min score <input className="input w-24" type="number" min={0} max={1} step={0.05} value={minimumScore} onChange={(event) => setMinimumScore(Number(event.target.value))} aria-label="Minimum opportunity score" /></label>
-					<label className="flex items-center gap-2"><input type="checkbox" checked={indexingMonitoring} onChange={(event) => setIndexingMonitoring(event.target.checked)} /> Monitor indexing (Search Console only)</label>
+					<button className="btn" type="button" disabled={busy} onClick={() => confirmCampaign(paused ? 'resume_operation' : 'pause_operation')}>{paused ? 'Resume campaign' : 'Pause campaign'}</button>
+					<button
+						className="btn-primary"
+						type="button"
+						disabled={busy || !settingsDirty}
+						onClick={() => void post('update_operation', {
+							campaignId: currentCampaign.id,
+							weeklyMaximum: capacity,
+							maxCostUsdPerArticle: budget,
+							publishingDays: selectedDays,
+							publishingTimezone,
+							minimumScore,
+							indexingMonitoring,
+						}, currentCampaign.id, 'Schedule and limits saved. Publishing stays off.')}
+					>
+						{pending === currentCampaign.id ? 'Saving…' : 'Save settings'}
+					</button>
 				</div>
-				{(queue?.campaigns ?? []).map((campaign) => (
-					<div key={campaign.id} className="flex flex-wrap gap-2">
-						<button className="btn" type="button" disabled={busy} onClick={() => void post('apply_pilot', { campaignId: campaign.id }, campaign.id, 'Folian pilot saved and paused. Nothing was published.')}>Apply Folian pilot</button>
-						<button className="btn" type="button" disabled={busy} onClick={() => void post('pause_operation', { campaignId: campaign.id }, campaign.id, 'Automation paused. Nothing was published.')}>Pause</button>
-						<button className="btn" type="button" disabled={busy} onClick={() => void post('resume_operation', { campaignId: campaign.id }, campaign.id, 'Automation resumed with approval required. Nothing was published.')}>Resume</button>
-						<button
-							className="btn"
-							type="button"
-							disabled={busy}
-							onClick={() => void post('update_operation', {
-								campaignId: campaign.id,
-								weeklyMaximum: capacity,
-								maxCostUsdPerArticle: budget,
-								publishingDays: publishingDays.split(/[\s,]+/).map((day) => Number(day)).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6),
-								publishingTimezone,
-								minimumScore,
-								indexingMonitoring,
-							}, campaign.id, 'Schedule and limits saved. Publishing stays off.')}
-						>
-							Save schedule and limits
-						</button>
+				<details>
+					<summary className="cursor-pointer text-link">Advanced diagnostics</summary>
+					<div className="mt-3 space-y-3">
+						<p>Approval mode {currentCampaign.approvalMode.replaceAll('_', ' ')}. Worker last ran {queue?.operations?.lastRun?.at ? new Date(queue.operations.lastRun.at).toLocaleString() : 'with no recorded time'}.</p>
+						{(queue?.providers ?? []).map((provider) => (
+							<p key={provider.id}>{provider.label}: {providerLabel(provider.state)}{provider.property ? ` · ${provider.property}` : ''}</p>
+						))}
+						<button className="btn" type="button" disabled={busy || !brandId} onClick={() => void post('test_analytics', {}, 'test', 'Connection test finished. No opportunities or articles were created.')}>{pending === 'test' ? 'Testing connection…' : 'Run read-only connection test'}</button>
+						{connection ? <p>Search Console {connection.searchConsole?.state ?? 'unknown'} · Analytics {connection.analytics?.state ?? 'unknown'}</p> : null}
+						<button className="btn" type="button" disabled={busy} onClick={() => void post('apply_pilot', { campaignId: currentCampaign.id }, currentCampaign.id, 'Folian pilot saved and paused. Nothing was published.')}>Apply the stored Folian pilot preset</button>
+						<div className="flex flex-wrap gap-2">
+							<input className="input" value={newCampaignName} onChange={(event) => setNewCampaignName(event.target.value)} placeholder="Name for an additional campaign" aria-label="New campaign name" />
+							<button className="btn" type="button" disabled={busy || !newCampaignName.trim() || capacity === null} onClick={() => void post('create_campaign', { name: newCampaignName, weeklyCapacity: capacity, approvalMode: 'auto_draft', objective: 'Validate opportunities before drafting.', audience: 'The brand audience' }, 'campaign', 'Additional campaign saved. Publishing remains manual.')}>Save additional campaign</button>
+						</div>
 					</div>
-				))}
+				</details>
 			</section>
-			<section className="space-y-3">
+			) : null}
+			{section === 'approvals' ? (
+			<section id="approvals" className="card space-y-3 p-4 text-sm">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h2 className="font-medium">Approvals</h2>
+					<a className="btn" href="/inbox">Open in the inbox</a>
+				</div>
+				<p className="text-text-soft">Published articles stay published. Opening one does not approve or publish a change.</p>
+				{decisions.map((item) => (
+					<article key={item.id} className="flex flex-col gap-2 border-t border-edge pt-3 sm:flex-row sm:items-center sm:justify-between">
+						<div>
+							<h3 className="font-medium">{item.title}</h3>
+							<p className="text-text-soft">{item.detail}</p>
+						</div>
+						<a className="btn-primary w-fit" href={`/content/articles/${item.id}`}>Review article</a>
+					</article>
+				))}
+				{decisions.length === 0 ? <p className="text-text-soft">Nothing is waiting for a person.</p> : null}
+			</section>
+			) : null}
+			{section === 'opportunities' ? <section className="space-y-3">
 				<h2 className="font-medium">Record an idea without pretending it is demand</h2>
 				<div className="flex flex-wrap gap-2">
 					<input className="input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title" aria-label="Opportunity title" />
 					<input className="input min-w-0 flex-1" value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Audience problem" aria-label="Audience problem" />
 					<button className="btn" type="button" disabled={busy || !title.trim() || !problem.trim()} onClick={() => void post('record', { title, audienceProblem: problem, demandClass: 'unvalidated' }, 'record', 'Saved as an unvalidated idea. It cannot be approved until it has evidence.')}>{pending === 'record' ? 'Saving…' : 'Save unvalidated idea'}</button>
 				</div>
-			</section>
-			<section id="awaiting" className="card space-y-3 p-4 text-sm">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<h2 className="font-medium">Article decisions</h2>
-					<a className="btn" href="/inbox">Open in the inbox</a>
-				</div>
-				<p className="text-text-soft">The status is the record’s own status. Opening an article does not approve or publish it.</p>
-				{board.slice(0, 8).map((article) => {
-					const approved = article.status === 'approved';
-					const waiting = article.status === 'review' || article.publicationPhase === 'ready_for_approval';
-					return (
-						<article key={article.id} className="flex flex-col gap-2 border-t border-edge pt-3 sm:flex-row sm:items-center sm:justify-between">
-							<div>
-								<h3 className="font-medium">{article.title}</h3>
-								<p className="text-text-soft">{approved ? 'Approved. Publishing is a separate step.' : waiting ? 'Awaiting a human decision.' : (article.publicationPhase?.replaceAll('_', ' ') ?? article.status)}</p>
-							</div>
-							<a className="btn-primary w-fit" href={`/content/articles/${article.id}`}>{waiting ? 'Review article' : 'Open article'}</a>
-						</article>
-					);
-				})}
-				{board.length === 0 ? <p className="text-text-soft">No articles are recorded for this workspace.</p> : null}
-			</section>
-			<section id="production" className="card space-y-3 p-4 text-sm">
+			</section> : null}
+			{section === 'production' ? <section id="production" className="card space-y-3 p-4 text-sm">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<h2 className="font-medium">Production jobs</h2>
 					<a className="btn" href="/workflows">Inspect on the workflow canvas</a>
@@ -330,9 +389,9 @@ export default function CampaignsPage() {
 					</article>
 				))}
 				{queue && queue.jobs.length === 0 ? <p className="text-text-soft">No production jobs are running. {queue.operations?.paused ? 'The campaign is paused.' : ''}</p> : null}
-			</section>
-			{pending === 'load' ? <p className="text-sm">Loading opportunities…</p> : null}
-			<OpportunityTable
+			</section> : null}
+			{pending === 'load' ? <p className="text-sm">Loading…</p> : null}
+			{section === 'opportunities' ? <OpportunityTable
 				rows={(queue?.opportunities ?? []).filter((row) => lane === 'all' || opportunityKind(row, board.filter((article) => article.publicationPhase === 'verified_live' || article.publicationPhase === 'published' || article.status === 'published').map((article) => article.title)) === lane)}
 				jobs={queue?.jobs ?? []}
 				paused={queue?.operations?.paused ?? queue?.campaigns?.[0]?.status === 'paused'}
@@ -363,7 +422,7 @@ export default function CampaignsPage() {
 				onOpen={setOpenId}
 				onDecide={(id, status) => void post('decide', { id, status }, id, status === 'archived' ? 'Archived. The evidence was kept.' : 'Updated. Nothing was published.')}
 				onBulkArchive={() => void post('archive_ids', { ids: selected }, 'archive', `Archived ${selected.length} opportunities. Evidence was kept.`).then(() => setSelected([]))}
-			/>
+			/> : null}
 		</div>
 	);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOLIAN_PILOT_POLICY, planOperationTick } from '@/lib/operations/policy';
 import { assessPublishedPage } from '@/lib/operations/discovery';
-import { autopilotLabel, autopilotMayPublish, planEditorialSelection, publishingWindowOpen, weekdayInTimezone } from '@/lib/operations/autopilot';
+import { autopilotLabel, autopilotMayPublish, formatPublishingDays, planEditorialSelection, publishingWindowOpen, weekdayInTimezone } from '@/lib/operations/autopilot';
 
 const tuesday = new Date('2026-11-24T08:00:00.000Z');
 const wednesday = new Date('2026-11-25T08:00:00.000Z');
@@ -10,6 +10,7 @@ describe('content autopilot', () => {
 	it('reads Tuesday and Thursday in the publishing timezone', () => {
 		expect(weekdayInTimezone(tuesday, 'Asia/Dubai')).toBe(2);
 		expect(weekdayInTimezone(new Date('2026-11-26T08:00:00.000Z'), 'Asia/Dubai')).toBe(4);
+		expect(formatPublishingDays([2, 4])).toBe('Tuesday, Thursday');
 		expect(publishingWindowOpen({ publishingDays: [2, 4], publishingTimezone: 'Asia/Dubai', now: tuesday })).toBe(true);
 		expect(publishingWindowOpen({ publishingDays: [2, 4], publishingTimezone: 'Asia/Dubai', now: wednesday })).toBe(false);
 		expect(publishingWindowOpen({})).toBe(true);
