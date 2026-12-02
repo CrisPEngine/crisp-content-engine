@@ -3,7 +3,7 @@
   "devCommand": "npm run dev",
   "installCommand": "npm install",
   "framework": "nextjs",
-	"regions": ["iad1"],
+	"regions": ["sin1"],
 	"crons": [
 		{ "path": "/api/operations/tick", "schedule": "0 5 * * *" }
 	]
