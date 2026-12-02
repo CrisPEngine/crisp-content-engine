@@ -14,6 +14,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseService } from '@/lib/supabaseService';
 import { getStripe } from '@/lib/stripe';
+import { authorizeCron } from '@/lib/intelligence/http';
 import { sendEmail } from '@/lib/email/sendEmail';
 import { Text } from '@react-email/components';
 import { EmailLayout } from '@/emails/components/Layout';
@@ -28,10 +29,7 @@ const AUTO_CONTINUE_DAYS = 1; // Auto-continue 1 day before period end
 export async function POST(request: Request) {
 	try {
 		// Verify cron secret
-		const cronSecret = request.headers.get('x-cron-secret');
-		const expectedSecret = process.env.CRON_SECRET;
-
-		if (!expectedSecret || cronSecret !== expectedSecret) {
+		if (!authorizeCron(request)) {
 			console.warn('Unauthorized attempt to trigger strategy auto-continue job');
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 		}

@@ -1,13 +1,20 @@
 import { NextResponse } from 'next/server';
 import { enforceCaps } from '@/lib/enforceCaps';
+import { jsonError, requireIntelligenceUser } from '@/lib/intelligence/http';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
+	let userId: string;
+	try {
+		({ userId } = await requireIntelligenceUser());
+	} catch (error) {
+		const parsed = jsonError(error);
+		return NextResponse.json(parsed.body, { status: parsed.status });
+	}
+
 	const body = await req.json().catch(() => ({}));
-	const userId: string | undefined = body?.userId;
 	const items: any[] = body?.items ?? [];
-	if (!userId) return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
 	if (!Array.isArray(items) || items.length === 0) {
 		return NextResponse.json({ error: 'No content items' }, { status: 400 });
 	}

@@ -12,6 +12,7 @@ import { getSupabaseService } from '@/lib/supabaseService';
 import { sendEmail } from '@/lib/email/sendEmail';
 import { ContentBatchReadyEmail, ContentBatchItem } from '@/emails/product/ContentBatchReadyEmail';
 import { generateEmailActionUrl } from '@/lib/email/tokenSigning';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -24,17 +25,14 @@ const batchReadySchema = z.object({
 
 export async function POST(request: Request) {
 	try {
-		// Verify webhook secret (optional - can be disabled if not needed)
-		const webhookSecret = request.headers.get('x-make-secret');
 		const expectedSecret =
 			process.env.MAKE_CONTENT_WEBHOOK_SECRET ||
 			process.env.MAKE_SHARED_SECRET ||
 			process.env.CONTENT_WEBHOOK_SECRET;
-
-		// Only validate if secret is configured
-		if (expectedSecret && webhookSecret !== expectedSecret) {
-			console.warn('Unauthorized attempt to trigger content batch ready hook');
-			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+		const denial = sharedSecretDenial(request.headers.get('x-make-secret'), expectedSecret);
+		if (denial) {
+			console.warn('Rejected content batch ready hook');
+			return NextResponse.json({ error: denial.error }, { status: denial.status });
 		}
 
 		const body = await request.json();

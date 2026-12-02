@@ -15,12 +15,20 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseService } from '@/lib/supabaseService';
 import { resolvePlan } from '@/lib/planResolver';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 import dayjs from 'dayjs';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
 	try {
+		const apiKey = req.headers.get('x-api-key') || req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
+		const expectedKey = process.env.MAKE_API_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+		const denial = sharedSecretDenial(apiKey, expectedKey);
+		if (denial) {
+			return NextResponse.json({ error: denial.error }, { status: denial.status });
+		}
+
 		const {
 			userId,
 			count = 1,
@@ -30,12 +38,6 @@ export async function POST(req: Request) {
 		} = await req.json();
 
 		if (!userId) return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
-
-		const apiKey = req.headers.get('x-api-key') || req.headers.get('authorization')?.replace('Bearer ', '');
-		const expectedKey = process.env.MAKE_API_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-		if (expectedKey && apiKey !== expectedKey) {
-			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-		}
 
 		const supabase = getSupabaseService();
 

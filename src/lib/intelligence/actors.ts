@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { isPlatformSuperAdmin } from '@/lib/auth/platformAdmin';
+import { safeEqual } from '@/lib/security/secretAuth';
 import { createClient } from '@/lib/supabase/server';
 import type { IntelligenceActionName } from './actions';
 
@@ -53,13 +54,6 @@ const GENERATE_ACTIONS = new Set<string>([
 	'generate_theme_plan',
 	'generate_ideas',
 ]);
-
-function safeEqual(a: string, b: string): boolean {
-	if (a.length !== b.length) return false;
-	let result = 0;
-	for (let i = 0; i < a.length; i += 1) result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	return result === 0;
-}
 
 function mapTelegramUser(telegramUserId: string): string | null {
 	const raw = process.env.TELEGRAM_USER_MAP || '';

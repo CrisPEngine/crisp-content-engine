@@ -1,7 +1,12 @@
 import crypto from 'crypto';
+import { safeEqual } from '@/lib/security/secretAuth';
 
-const SECRET = process.env.EMAIL_ACTION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'default-secret-change-in-production';
 const TOKEN_EXPIRY_HOURS = 24; // Tokens expire after 24 hours
+
+function emailActionSecret(): string | null {
+	const secret = process.env.EMAIL_ACTION_SECRET?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+	return secret || null;
+}
 
 export interface EmailActionToken {
 	userId: string;
@@ -18,6 +23,11 @@ export function signEmailActionToken(data: {
 	action: string;
 	resourceId: string;
 }): string {
+	const secret = emailActionSecret();
+	if (!secret) {
+		throw new Error('EMAIL_ACTION_SECRET is not configured');
+	}
+
 	const expiresAt = Date.now() + TOKEN_EXPIRY_HOURS * 60 * 60 * 1000;
 	const payload: EmailActionToken = {
 		...data,
@@ -25,7 +35,7 @@ export function signEmailActionToken(data: {
 	};
 
 	const payloadString = JSON.stringify(payload);
-	const hmac = crypto.createHmac('sha256', SECRET);
+	const hmac = crypto.createHmac('sha256', secret);
 	hmac.update(payloadString);
 	const signature = hmac.digest('hex');
 
@@ -39,19 +49,21 @@ export function signEmailActionToken(data: {
  */
 export function verifyEmailActionToken(token: string): EmailActionToken | null {
 	try {
-		const decoded = Buffer.from(token, 'base64url').toString('utf-8');
-		const [payloadString, signature] = decoded.split(':');
+		const secret = emailActionSecret();
+		if (!secret) return null;
 
-		if (!payloadString || !signature) {
-			return null;
-		}
+		const decoded = Buffer.from(token, 'base64url').toString('utf-8');
+		const separator = decoded.lastIndexOf(':');
+		if (separator <= 0) return null;
+		const payloadString = decoded.slice(0, separator);
+		const signature = decoded.slice(separator + 1);
 
 		// Verify signature
-		const hmac = crypto.createHmac('sha256', SECRET);
+		const hmac = crypto.createHmac('sha256', secret);
 		hmac.update(payloadString);
 		const expectedSignature = hmac.digest('hex');
 
-		if (signature !== expectedSignature) {
+		if (!safeEqual(signature, expectedSignature)) {
 			return null;
 		}
 

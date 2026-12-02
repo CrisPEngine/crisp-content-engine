@@ -17,6 +17,7 @@ import { getSupabaseService } from '@/lib/supabaseService';
 import { sendEmail } from '@/lib/email/sendEmail';
 import { ContentApprovalDigestEmail, ContentApprovalItem } from '@/emails/product/ContentApprovalDigestEmail';
 import { generateEmailActionUrl } from '@/lib/email/tokenSigning';
+import { authorizeCron } from '@/lib/intelligence/http';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300; // 5 minutes
@@ -26,10 +27,7 @@ const REMINDER_COOLDOWN_HOURS = 6; // Don't send more than once every 6 hours
 export async function POST(request: Request) {
 	try {
 		// Verify cron secret
-		const cronSecret = request.headers.get('x-cron-secret');
-		const expectedSecret = process.env.CRON_SECRET;
-
-		if (!expectedSecret || cronSecret !== expectedSecret) {
+		if (!authorizeCron(request)) {
 			console.warn('Unauthorized attempt to trigger content approval reminder job');
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 		}

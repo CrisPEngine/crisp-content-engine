@@ -19,11 +19,16 @@ import { Text } from '@react-email/components';
 import { EmailLayout } from '@/emails/components/Layout';
 import { EmailHeader } from '@/emails/components/Header';
 import { EmailFooter } from '@/emails/components/Footer';
+import { authorizeCron } from '@/lib/intelligence/http';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300; // 5 minutes
 
 export async function POST(request: Request) {
+	if (!authorizeCron(request)) {
+		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+	}
+
 	// DISABLED: Content auto-publish has been removed per requirements
 	// Content must be explicitly approved by users via email actions
 	return NextResponse.json({

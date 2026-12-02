@@ -22,6 +22,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { requirePublishCronAuth } from '@/lib/publish/cronAuth';
 import { getSupabaseService } from '@/lib/supabaseService';
 import { getLinkedInConnectionByBrand, publishToLinkedIn, refreshLinkedInToken } from '@/lib/linkedin/publish';
 import { sendEmail } from '@/lib/email/sendEmail';
@@ -917,19 +918,11 @@ async function publishDueContent(): Promise<{
  * Can be called by Vercel Cron or external cron service
  */
 export async function GET(request: Request) {
-	// Verify cron secret for external cron services
-	const cronSecret = request.headers.get('x-cron-secret');
-	const expectedSecret = process.env.CRON_SECRET;
-
-	// If CRON_SECRET is configured, require it
-	if (expectedSecret) {
-		if (!cronSecret || cronSecret !== expectedSecret) {
-			console.warn('Unauthorized cron job attempt - missing or invalid secret');
-			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-		}
-	} else {
-		// If not configured, log a warning but allow (for development/testing)
-		console.warn('CRON_SECRET not configured - endpoint is unsecured');
+	const auth = requirePublishCronAuth(request);
+	if (!auth.ok) {
+		if (auth.status === 401) console.warn('Unauthorized cron job attempt - missing or invalid secret');
+		else console.error('CRON_SECRET not configured');
+		return NextResponse.json({ error: auth.error }, { status: auth.status });
 	}
 
 	try {

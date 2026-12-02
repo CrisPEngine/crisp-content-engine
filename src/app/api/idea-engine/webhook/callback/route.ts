@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { isIdeaEngineNativeEnabled } from '@/lib/featureFlags';
 import { getSupabaseService } from '@/lib/supabaseService';
 import { upsertReservation } from '@/lib/enforceCaps';
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 
@@ -69,8 +70,8 @@ export async function POST(request: Request) {
 		const expectedApiKey = process.env.MAKE_API_KEY;
 
 		const isAuthorised =
-			(expected && secret === expected) ||
-			(expectedApiKey && apiKey === expectedApiKey);
+			suppliedSecretMatches(secret, expected) ||
+			suppliedSecretMatches(apiKey, expectedApiKey);
 
 		if (!isAuthorised) {
 			console.warn('[IdeaEngine/Callback] Unauthorized call — bad secret or API key');

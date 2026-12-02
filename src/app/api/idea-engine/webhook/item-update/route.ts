@@ -12,6 +12,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isIdeaEngineNativeEnabled } from '@/lib/featureFlags';
 import { getSupabaseService } from '@/lib/supabaseService';
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 
@@ -37,8 +38,8 @@ export async function POST(request: Request) {
 		const secret = request.headers.get('x-make-secret');
 		const apiKey = request.headers.get('x-api-key') || request.headers.get('x-make-apikey');
 		const isAuthorised =
-			(process.env.MAKE_SHARED_SECRET && secret === process.env.MAKE_SHARED_SECRET) ||
-			(process.env.MAKE_API_KEY && apiKey === process.env.MAKE_API_KEY);
+			suppliedSecretMatches(secret, process.env.MAKE_SHARED_SECRET) ||
+			suppliedSecretMatches(apiKey, process.env.MAKE_API_KEY);
 
 		if (!isAuthorised) {
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

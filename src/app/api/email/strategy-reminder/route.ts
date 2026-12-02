@@ -20,6 +20,7 @@ import { sendEmail } from '@/lib/email/sendEmail';
 import { StrategyReminderEmail } from '@/emails/product/StrategyReminderEmail';
 import { generateEmailActionUrl } from '@/lib/email/tokenSigning';
 import { getStripe } from '@/lib/stripe';
+import { authorizeCron } from '@/lib/intelligence/http';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300; // 5 minutes
@@ -31,10 +32,7 @@ const AUTO_CONTINUE_DAYS = 1; // Auto-continue 1 day before period end
 export async function POST(request: Request) {
 	try {
 		// Verify cron secret
-		const cronSecret = request.headers.get('x-cron-secret');
-		const expectedSecret = process.env.CRON_SECRET;
-
-		if (!expectedSecret || cronSecret !== expectedSecret) {
+		if (!authorizeCron(request)) {
 			console.warn('Unauthorized attempt to trigger strategy reminder job');
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 		}

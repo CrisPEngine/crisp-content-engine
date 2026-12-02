@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { safeEqual } from '@/lib/security/secretAuth';
 
 export type SignedRequestPayload = {
 	user_id?: string;
@@ -20,7 +21,7 @@ export function parseSignedRequest(signedRequest: string, appSecret: string): Si
 		.replace(/=/g, '');
 
 	const providedSig = encodedSig.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-	if (expectedSig !== providedSig) return null;
+	if (!safeEqual(expectedSig, providedSig)) return null;
 
 	try {
 		return JSON.parse(Buffer.from(payload, 'base64').toString('utf-8')) as SignedRequestPayload;

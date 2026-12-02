@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 import { generateStrategySummary } from './generateStrategySummary';
 
 export const runtime = 'nodejs';
@@ -17,12 +18,12 @@ const serialiseField = (value: unknown) => {
 
 export async function POST(req: Request) {
 	try {
-		const sharedSecret = process.env.MAKE_CALLBACK_SECRET;
-		if (sharedSecret) {
-			const headerSecret = req.headers.get('x-make-secret');
-			if (headerSecret !== sharedSecret) {
-				return NextResponse.json({ ok: false, error: 'unauthorised' }, { status: 401 });
-			}
+		const denial = sharedSecretDenial(req.headers.get('x-make-secret'), process.env.MAKE_CALLBACK_SECRET, {
+			unauthorized: 'unauthorised',
+			unconfigured: 'webhook is not configured',
+		});
+		if (denial) {
+			return NextResponse.json({ ok: false, error: denial.error }, { status: denial.status });
 		}
 
 		const payload = await req.json();

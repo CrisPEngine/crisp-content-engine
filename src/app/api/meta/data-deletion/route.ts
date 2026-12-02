@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseService } from '@/lib/supabaseService';
 import { isMetaPublishingEnabled } from '@/lib/featureFlags';
 import crypto from 'crypto';
+import { safeEqual } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
 
 		const providedSig = encodedSig.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 
-		if (expectedSig !== providedSig) {
+		if (!safeEqual(expectedSig, providedSig)) {
 			console.error('[Meta Data Deletion] Signature verification failed');
 			return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
 		}

@@ -2,19 +2,10 @@ import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
 import { getSupabaseService } from '@/lib/supabaseService';
+import { safeEqual } from '@/lib/security/secretAuth';
 import { OperatorActionError } from './actions/errors';
 import type { OperatorActor } from './actions/logger';
 import { operatorScopes, type OperatorScope } from './actions/permissions';
-
-function safeEqual(a: string, b: string) {
-	if (a.length !== b.length) return false;
-
-	let result = 0;
-	for (let i = 0; i < a.length; i += 1) {
-		result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	}
-	return result === 0;
-}
 
 async function getAdminActorFromSession(): Promise<OperatorActor | null> {
 	const supabase = await createClient();

@@ -3,7 +3,7 @@
  * 
  * Sends all email templates to a test email address for review.
  * 
- * Security: Should be disabled in production or protected with admin auth
+ * Security: Requires a signed-in platform admin. The recipient is not taken from an anonymous body.
  * 
  * Usage: POST /api/email/test-all
  * Body: { email?: string } (defaults to pascoe.chris@gmail.com)
@@ -11,6 +11,8 @@
 
 import { NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/email/sendEmail';
+import { jsonError, requireIntelligenceUser } from '@/lib/intelligence/http';
+import { isPlatformSuperAdmin } from '@/lib/auth/platformAdmin';
 import { AuthInviteEmail } from '@/emails/auth/AuthInviteEmail';
 import { AuthMagicLinkEmail } from '@/emails/auth/AuthMagicLinkEmail';
 import { AuthPasswordResetEmail } from '@/emails/auth/AuthPasswordResetEmail';
@@ -26,6 +28,16 @@ const TEST_EMAIL = 'pascoe.chris@gmail.com';
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.crispdigital.io';
 
 export async function POST(request: Request) {
+	try {
+		const { userId } = await requireIntelligenceUser();
+		if (!(await isPlatformSuperAdmin(userId))) {
+			return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+		}
+	} catch (error) {
+		const parsed = jsonError(error);
+		return NextResponse.json(parsed.body, { status: parsed.status });
+	}
+
 	try {
 		const body = await request.json().catch(() => ({}));
 		const testEmail = body.email || TEST_EMAIL;

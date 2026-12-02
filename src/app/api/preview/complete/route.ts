@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 import { getSupabaseService } from '@/lib/supabaseService';
 
 export const runtime = 'nodejs';
@@ -77,14 +78,16 @@ export async function POST(req: Request) {
 		});
 
 		// Authenticate via MAKE_SHARED_SECRET header
-		const secret = req.headers.get('x-make-secret') || req.headers.get('make-secret');
-		const expectedSecret = process.env.MAKE_SHARED_SECRET;
-		if (!expectedSecret || secret !== expectedSecret) {
+		const denial = sharedSecretDenial(
+			req.headers.get('x-make-secret') || req.headers.get('make-secret'),
+			process.env.MAKE_SHARED_SECRET,
+		);
+		if (denial) {
 			console.error('[Preview Complete] Authentication failed', {
-				secretProvided: !!secret,
-				expectedSecretSet: !!expectedSecret,
+				secretProvided: Boolean(req.headers.get('x-make-secret') || req.headers.get('make-secret')),
+				expectedSecretSet: Boolean(process.env.MAKE_SHARED_SECRET?.trim()),
 			});
-			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+			return NextResponse.json({ error: denial.error }, { status: denial.status });
 		}
 
 		let body: any;

@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isLegacyMakeEnabled } from '@/lib/featureFlags';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 
-const CONTENT_WEBHOOK_SECRET =
-	process.env.MAKE_CONTENT_WEBHOOK_SECRET || process.env.MAKE_SHARED_SECRET || 'crisp_engine';
+function contentWebhookSecret(): string | undefined {
+	return process.env.MAKE_CONTENT_WEBHOOK_SECRET?.trim() || process.env.MAKE_SHARED_SECRET?.trim() || undefined;
+}
 
 export async function POST(req: NextRequest) {
 	try {
-		const secret = req.headers.get('x-make-secret') || '';
+		const denial = sharedSecretDenial(req.headers.get('x-make-secret'), contentWebhookSecret(), {
+			unauthorized: 'Unauthorized',
+			unconfigured: 'Webhook is not configured',
+		});
+		if (denial) {
+			console.warn('[CONTENT WEBHOOK] Rejected');
+			return NextResponse.json({ ok: false, error: denial.error }, { status: denial.status });
+		}
 
-		if (secret !== CONTENT_WEBHOOK_SECRET) {
-			console.warn('[CONTENT WEBHOOK] Unauthorized - secret mismatch');
-			return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+		if (!isLegacyMakeEnabled()) {
+			return NextResponse.json(
+				{ ok: false, error: 'Legacy Make content webhook is disabled' },
+				{ status: 410 },
+			);
 		}
 
 		const body = await req.json();

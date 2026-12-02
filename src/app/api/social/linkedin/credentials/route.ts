@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseService } from '@/lib/supabaseService';
 import { decryptToken, encryptToken } from '@/lib/encryption';
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
 	const apiKey = request.headers.get('x-api-key') || request.headers.get('authorization')?.replace('Bearer ', '');
 	const expectedKey = process.env.MAKE_API_KEY;
 
-	if (!expectedKey || apiKey !== expectedKey) {
+	if (!suppliedSecretMatches(apiKey, expectedKey)) {
 		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 	}
 

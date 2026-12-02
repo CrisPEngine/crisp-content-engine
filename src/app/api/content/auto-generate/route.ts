@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isLegacyMakeEnabled } from '@/lib/featureFlags';
+import { requirePublishCronAuth } from '@/lib/publish/cronAuth';
 import { getIntelligenceStore } from '@/lib/intelligence/actions';
 import {
 	createNativeGenerationJob,
@@ -53,6 +54,11 @@ async function loadAutoGenerateTargets(input: {
 
 export async function POST(req: Request) {
 	try {
+		const auth = requirePublishCronAuth(req);
+		if (!auth.ok) {
+			return NextResponse.json({ error: auth.error }, { status: auth.status });
+		}
+
 		const body = await req.json().catch(() => ({}));
 		const userId = body?.userId as string | undefined;
 		const brandProfileId = body?.brand_profile_id as string | undefined;

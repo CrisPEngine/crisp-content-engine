@@ -1,6 +1,7 @@
 import { after, NextResponse } from 'next/server';
 import { runArticleGenerationInline } from '@/lib/articles/generationJob';
 import { resolveArticleGenerationWorkerSecret } from '@/lib/ai/longFormConfig';
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,7 @@ export const maxDuration = 300;
 export async function POST(request: Request) {
 	const secret = resolveArticleGenerationWorkerSecret();
 	const headerSecret = request.headers.get('x-agent-article-generate-secret');
-	if (!secret || headerSecret !== secret) {
+	if (!suppliedSecretMatches(headerSecret, secret)) {
 		return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
 	}
 

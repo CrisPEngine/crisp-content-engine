@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { getSupabaseService } from '@/lib/supabaseService';
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300; // 5 minutes max
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
 		const secret = request.headers.get('x-retry-secret');
 		const expectedSecret = process.env.RETRY_FAILED_SECRET;
 
-		if (!user && (!expectedSecret || secret !== expectedSecret)) {
+		if (!user && !suppliedSecretMatches(secret, expectedSecret)) {
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 		}
 

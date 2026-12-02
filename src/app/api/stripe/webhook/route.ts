@@ -9,6 +9,11 @@ export async function POST(request: Request) {
 	const stripe = getStripe();
 	const sig = request.headers.get('stripe-signature');
 	if (!sig) return new NextResponse('Missing signature', { status: 400 });
+	const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+	if (!webhookSecret) {
+		console.error('[Stripe Webhook] STRIPE_WEBHOOK_SECRET is not configured');
+		return new NextResponse('Webhook is not configured', { status: 503 });
+	}
 
 	const text = await request.text(); // raw body
 	let event: import('stripe').Stripe.Event;
@@ -16,7 +21,7 @@ export async function POST(request: Request) {
 		event = stripe.webhooks.constructEvent(
 			text,
 			sig,
-			process.env.STRIPE_WEBHOOK_SECRET!
+			webhookSecret
 		);
 	} catch (err: any) {
 		return new NextResponse(`Webhook Error: ${err.message}`, { status: 400 });
@@ -189,7 +194,10 @@ export async function POST(request: Request) {
 					// Call auto-generate endpoint asynchronously (don't wait for it)
 					fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/content/auto-generate`, {
 						method: 'POST',
-						headers: { 'Content-Type': 'application/json' },
+						headers: {
+							'Content-Type': 'application/json',
+							'x-cron-secret': process.env.CRON_SECRET ?? '',
+						},
 						body: JSON.stringify({ userId }),
 					}).catch((err) => {
 						console.error('Failed to trigger auto-content generation:', err);

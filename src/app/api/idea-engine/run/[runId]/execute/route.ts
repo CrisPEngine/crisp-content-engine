@@ -10,6 +10,7 @@ import { generateChannelsForRun } from '@/lib/idea-engine';
 import {
 	resolveIdeaEngineExecuteSecret,
 } from '@/lib/idea-engine/dispatchGeneration';
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 import { logIdeaEngineLifecycle } from '@/lib/idea-engine/observability/lifecycle';
 import { markRunFailed } from '@/lib/idea-engine/persistence/applyGeneratedItems';
 
@@ -29,7 +30,7 @@ export async function POST(
 	const secret = resolveIdeaEngineExecuteSecret();
 	const headerSecret = request.headers.get('x-idea-engine-execute-secret');
 
-	if (!secret || headerSecret !== secret) {
+	if (!suppliedSecretMatches(headerSecret, secret)) {
 		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 	}
 

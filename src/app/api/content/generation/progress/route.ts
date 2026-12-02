@@ -9,6 +9,7 @@
 
 import { NextResponse } from 'next/server';
 import { getSupabaseService } from '@/lib/supabaseService';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -31,18 +32,13 @@ const progressSchema = z.object({
 
 export async function POST(req: Request) {
 	try {
-		// 1. Auth: Verify x-make-secret
-		const secret = req.headers.get('x-make-secret');
-		const expectedSecret = process.env.MAKE_SHARED_SECRET;
-		
-		if (!expectedSecret) {
-			console.error('[Generation Progress] MAKE_SHARED_SECRET not configured');
-			return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
-		}
-		
-		if (secret !== expectedSecret) {
-			console.warn('[Generation Progress] Invalid secret');
-			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+		const denial = sharedSecretDenial(req.headers.get('x-make-secret'), process.env.MAKE_SHARED_SECRET, {
+			unconfigured: 'Server configuration error',
+		});
+		if (denial) {
+			if (denial.status === 503) console.error('[Generation Progress] MAKE_SHARED_SECRET not configured');
+			else console.warn('[Generation Progress] Invalid secret');
+			return NextResponse.json({ error: denial.error }, { status: denial.status });
 		}
 
 		// 2. Parse and validate payload

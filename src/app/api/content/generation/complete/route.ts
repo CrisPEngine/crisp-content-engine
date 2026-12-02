@@ -9,6 +9,7 @@
 
 import { NextResponse } from 'next/server';
 import { getSupabaseService } from '@/lib/supabaseService';
+import { sharedSecretDenial } from '@/lib/security/secretAuth';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -22,13 +23,10 @@ const completionSchema = z.object({
 
 export async function POST(req: Request) {
 	try {
-		// Validate auth
-		const secret = req.headers.get('x-make-secret');
-		const expectedSecret = process.env.MAKE_SHARED_SECRET;
-
-		if (expectedSecret && secret !== expectedSecret) {
-			console.error('[Generation Complete] Invalid secret');
-			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+		const denial = sharedSecretDenial(req.headers.get('x-make-secret'), process.env.MAKE_SHARED_SECRET);
+		if (denial) {
+			console.error('[Generation Complete] Rejected');
+			return NextResponse.json({ error: denial.error }, { status: denial.status });
 		}
 
 		// Parse and validate payload

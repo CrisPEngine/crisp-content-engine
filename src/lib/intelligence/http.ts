@@ -1,3 +1,4 @@
+import { suppliedSecretMatches } from '@/lib/security/secretAuth';
 import { createClient } from '@/lib/supabase/server';
 
 export async function requireIntelligenceUser(): Promise<{ userId: string; email?: string }> {
@@ -15,10 +16,10 @@ export async function requireIntelligenceUser(): Promise<{ userId: string; email
 }
 
 export function authorizeCron(request: Request): boolean {
-	const secret = process.env.CRON_SECRET;
-	if (!secret) return false;
-	const header = request.headers.get('x-cron-secret') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-	return header === secret;
+	const header =
+		request.headers.get('x-cron-secret') ||
+		request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
+	return suppliedSecretMatches(header, process.env.CRON_SECRET);
 }
 
 export async function requireIntelligenceUserOrCron(
