@@ -39,7 +39,22 @@ export function classifyRemoteLifecycle(remote: RemotePublication | null, httpSt
 	return remote ? 'unknown' : 'unknown';
 }
 
-export async function rememberRemotePublication(userId: string, articleId: string): Promise<PublicationReconciliation | null> {
+/** Skip a background CMS read when this article was checked inside the interval. An explicit check does not pass it. */
+export const PUBLICATION_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+
+export function publicationCheckIsFresh(checkedAt: string | null | undefined, minIntervalMs: number, now = Date.now()): boolean {
+	if (!checkedAt || minIntervalMs <= 0) return false;
+	const stamp = Date.parse(checkedAt);
+	if (!Number.isFinite(stamp)) return false;
+	const age = now - stamp;
+	return age >= 0 && age < minIntervalMs;
+}
+
+export async function rememberRemotePublication(
+	userId: string,
+	articleId: string,
+	options?: { minIntervalMs?: number },
+): Promise<PublicationReconciliation | null> {
 	const { getNativeContentStore } = await import('@/lib/media/store');
 	const { ensureWorkspace } = await import('@/lib/articles/meta');
 	const { resolveConnection } = await import('@/lib/destinations/service');
@@ -49,6 +64,7 @@ export async function rememberRemotePublication(userId: string, articleId: strin
 	const workspace = ensureWorkspace(article);
 	const externalId = workspace.cms.externalId;
 	if (!workspace.destinationId || !externalId) return null;
+	if (options?.minIntervalMs && publicationCheckIsFresh(workspace.cms.sync?.checkedAt, options.minIntervalMs)) return null;
 	const resolved = await resolveConnection(userId, article.brandId, workspace.destinationId);
 	if (!resolved.adapter.readPublication) return null;
 	const response = await resolved.adapter.readPublication(resolved.connection, externalId);

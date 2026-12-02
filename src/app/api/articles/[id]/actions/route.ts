@@ -16,6 +16,7 @@ import {
 	applyFindingFix,
 	enhanceArticleBrief,
 	generateArticleMedia,
+	checkArticlePublication,
 	getWorkspaceArticle,
 	importPublishedArticle,
 	lookupArticleDraft,
@@ -317,6 +318,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 				await finishProposalJob(userId, id, 'changes');
 				return NextResponse.json({ article, published: false });
 			}
+			case 'check_cms':
+				return NextResponse.json(await checkArticlePublication(userId, id));
 			case 'publish':
 				return NextResponse.json(await (await import('@/lib/publishing/publishArticle')).guardedArticlePublish(userId, id, body.confirmPublish === true));
 			case 'record_publication':

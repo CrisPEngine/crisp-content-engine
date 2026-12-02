@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ArticleWorkflowError, articleTaxonomy, getWorkspaceArticle, saveArticleDraft } from '@/lib/articles/workspace';
+import { ArticleWorkflowError, getWorkspaceArticle, saveArticleDraft } from '@/lib/articles/workspace';
 import { requireIntelligenceUser } from '@/lib/intelligence/http';
 
 export const runtime = 'nodejs';
@@ -21,9 +21,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 	try {
 		const { userId } = await requireIntelligenceUser();
 		const { id } = await context.params;
-		const detail = await getWorkspaceArticle(userId, id);
-		const taxonomy = await articleTaxonomy(userId, detail.article);
-		return NextResponse.json({ ...detail, taxonomy });
+		const detail = await getWorkspaceArticle(userId, id, { includeTaxonomy: true });
+		return NextResponse.json(detail, { headers: { 'Cache-Control': 'private, no-store' } });
 	} catch (error) {
 		return fail(error);
 	}

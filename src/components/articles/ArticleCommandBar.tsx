@@ -8,7 +8,6 @@ import { presentArticleHeadline } from '@/lib/command/status';
 type JobMatch = { stage: string; status: string; opportunityTitle: string | null };
 
 export function ArticleCommandBar({
-	brandId,
 	articleId,
 	approval,
 	published,
@@ -16,7 +15,6 @@ export function ArticleCommandBar({
 	decisionCount,
 	onAttention,
 }: {
-	brandId: string;
 	articleId: string;
 	approval: string;
 	published: boolean;
@@ -30,24 +28,23 @@ export function ArticleCommandBar({
 
 	useEffect(() => {
 		let cancelled = false;
-		fetch(`/api/campaigns?brandId=${encodeURIComponent(brandId)}`)
+		fetch(`/api/articles/${encodeURIComponent(articleId)}/production-job`, { cache: 'no-store' })
 			.then((response) => response.json())
-			.then((body: { jobs?: Array<{ articleId: string | null; stage: string; status: string; opportunityId: string }>; opportunities?: Array<{ id: string; title: string }> }) => {
-				const match = (body.jobs ?? []).find((item) => item.articleId === articleId);
+			.then((body: { job?: { stage: string; status: string; opportunityTitle: string | null } | null }) => {
 				if (cancelled) return;
+				const match = body.job;
 				if (!match) {
 					attentionRef.current?.(false);
 					return;
 				}
-				const opportunity = (body.opportunities ?? []).find((item) => item.id === match.opportunityId);
-				setJob({ stage: match.stage, status: match.status, opportunityTitle: opportunity?.title ?? null });
+				setJob({ stage: match.stage, status: match.status, opportunityTitle: match.opportunityTitle });
 				attentionRef.current?.(match.status === 'needs_attention');
 			})
 			.catch(() => attentionRef.current?.(false));
 		return () => {
 			cancelled = true;
 		};
-	}, [articleId, brandId]);
+	}, [articleId]);
 
 	const needsAttention = job?.status === 'needs_attention';
 	const headline = presentArticleHeadline({ needsAttention, decisionCount, approval, published });

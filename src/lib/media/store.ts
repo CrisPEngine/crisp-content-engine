@@ -1,3 +1,4 @@
+import { projectArticleStatus, type ArticleReadStatus } from '@/lib/articles/articleRead';
 import type { ArticleListItem } from '@/lib/articles/meta';
 import type { ArticleRecord } from '@/lib/articles/types';
 import type { AssetCollectionRecord, AssetLink, AssetSelectionSignal, ContentAssetRecord } from './types';
@@ -19,6 +20,8 @@ export type NativeContentStore = {
 	listSelectionSignals(ownerUserId: string, brandId: string, limit?: number): Promise<AssetSelectionSignal[]>;
 	saveArticle(article: ArticleRecord, options?: { expectedRevisionId?: string }): Promise<ArticleRecord>;
 	getArticle(ownerUserId: string, id: string): Promise<ArticleRecord | null>;
+	/** Revision and job stage only. The body and version history are not returned. */
+	getArticleStatus(ownerUserId: string, id: string): Promise<ArticleReadStatus | null>;
 	listArticles(ownerUserId: string, brandId?: string): Promise<ArticleRecord[]>;
 	listArticleCards(ownerUserId: string, brandId?: string): Promise<ArticleListItem[]>;
 	deleteArticle(ownerUserId: string, id: string): Promise<void>;
@@ -96,6 +99,11 @@ export function createMemoryNativeContentStore(): NativeContentStore {
 		async getArticle(ownerUserId, id) {
 			const article = articles.get(id);
 			return article && article.ownerUserId === ownerUserId ? article : null;
+		},
+		async getArticleStatus(ownerUserId, id) {
+			const article = articles.get(id);
+			if (!article || article.ownerUserId !== ownerUserId) return null;
+			return projectArticleStatus(article);
 		},
 		async listArticles(ownerUserId, brandId) {
 			return [...articles.values()]

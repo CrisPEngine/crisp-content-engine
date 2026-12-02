@@ -107,6 +107,8 @@ export type IntelligenceStore = {
 	claimJobById(id: string): Promise<WorkflowJob | null>;
 	updateJob(id: string, patch: Partial<WorkflowJob>): Promise<WorkflowJob | null>;
 	listJobs(userId: string, brandBrainId?: string): Promise<WorkflowJob[]>;
+	/** Generation and revision jobs for one article, newest first. Scoped to the owner. */
+	listArticleJobs(userId: string, articleId: string): Promise<WorkflowJob[]>;
 };
 
 export function nowIso(): string {

@@ -27,6 +27,13 @@ export async function runOperationsTick(now = Date.now()): Promise<OperationTick
 	const deadline = now + 210_000;
 	try {
 		const campaigns = await listActiveCampaigns();
+		const owners = [...new Set(campaigns.map((campaign) => campaign.ownerUserId))];
+		const { releaseStaleArticleJobs } = await import('@/lib/articles/workspace');
+		for (const ownerUserId of owners) {
+			await releaseStaleArticleJobs(ownerUserId).catch((error: unknown) => {
+				errors.push(error instanceof Error ? error.message : 'Stale article jobs were not released.');
+			});
+		}
 		for (const campaign of campaigns) {
 			const policy = campaign.operation ?? normaliseOperationPolicy({ approvalMode: campaign.approvalMode, weeklyCapacity: campaign.weeklyCapacity, status: campaign.status, themes: campaign.themes, stored: null });
 			const repository = getOpportunityRepository();
@@ -47,9 +54,9 @@ export async function runOperationsTick(now = Date.now()): Promise<OperationTick
 		}
 		for (const campaign of campaigns) {
 			const jobs = await getOpportunityRepository().listJobs(campaign.ownerUserId, campaign.brandId);
-			const { rememberRemotePublication } = await import('@/lib/publishing/reconcile');
+			const { rememberRemotePublication, PUBLICATION_CHECK_INTERVAL_MS } = await import('@/lib/publishing/reconcile');
 			for (const job of jobs.filter((item) => item.articleId).slice(0, 5)) {
-				await rememberRemotePublication(campaign.ownerUserId, job.articleId!).catch(() => null);
+				await rememberRemotePublication(campaign.ownerUserId, job.articleId!, { minIntervalMs: PUBLICATION_CHECK_INTERVAL_MS }).catch(() => null);
 			}
 		}
 		await monitorPublishedArticles().catch((error: unknown) => {

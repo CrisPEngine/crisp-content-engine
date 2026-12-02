@@ -21,6 +21,7 @@ import { summariseRevisionChange } from '@/lib/articles/revisionSummary';
 import { findingGroup, findingTitle, passageAnchor, stageTone, workspaceStageFromLocation, type WorkspaceStageId } from '@/lib/articles/workspaceNavigation';
 import type { ArticleRecord, ArticleRevisionRef } from '@/lib/articles/types';
 import { MetadataProposalPanel } from '@/components/articles/MetadataProposalPanel';
+import { articlePollSnapshot, nextArticlePollDelay, sameArticlePollSnapshot } from '@/lib/articles/articleRead';
 import { contentRevisionApproved, draftNextAction, improvementJourney, localStatusLabel } from '@/lib/articles/publishedBaseline';
 import { ArticleCommandBar } from '@/components/articles/ArticleCommandBar';
 
@@ -187,11 +188,58 @@ export default function ArticleWorkspacePage() {
 	const generation = detail?.article.workspace?.generation;
 	const revisionJob = detail?.article.workspace?.revisionJob;
 	const jobRunning = running(generation?.status) || running(detail?.job?.status) || running(revisionJob?.status);
+	const detailRef = useRef(detail);
+	detailRef.current = detail;
 	useEffect(() => {
 		if (!jobRunning) return;
-		const timer = setInterval(() => void load(false), 3000);
-		return () => clearInterval(timer);
-	}, [jobRunning, load]);
+		let delay = nextArticlePollDelay(0);
+		let timer = 0;
+		let cancelled = false;
+		const poll = async () => {
+			const current = detailRef.current;
+			if (!current || cancelled) return;
+			try {
+				const response = await fetch(`/api/articles/${articleId}/status`, { cache: 'no-store' });
+				const payload = await response.json().catch(() => null);
+				if (cancelled) return;
+				if (!response.ok || !payload) {
+					delay = nextArticlePollDelay(delay);
+				} else {
+					const before = articlePollSnapshot({
+						revisionId: current.article.workspace?.revision?.id,
+						generationStatus: current.article.workspace?.generation?.status,
+						generationStage: current.article.workspace?.generation?.stage,
+						revisionJobStatus: current.article.workspace?.revisionJob?.status,
+						revisionJobStage: current.article.workspace?.revisionJob?.stage,
+						jobStatus: current.job?.status,
+						jobError: current.job?.error,
+					});
+					const after = articlePollSnapshot({
+						revisionId: payload.revisionId,
+						generationStatus: payload.generationStatus,
+						generationStage: payload.generationStage,
+						revisionJobStatus: payload.revisionJobStatus,
+						revisionJobStage: payload.revisionJobStage,
+						jobStatus: payload.job?.status,
+						jobError: payload.job?.error,
+					});
+					if (sameArticlePollSnapshot(before, after)) delay = nextArticlePollDelay(delay);
+					else {
+						await load(false);
+						delay = nextArticlePollDelay(0);
+					}
+				}
+			} catch {
+				delay = nextArticlePollDelay(delay);
+			}
+			if (!cancelled) timer = window.setTimeout(() => void poll(), delay);
+		};
+		timer = window.setTimeout(() => void poll(), delay);
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [jobRunning, articleId, load]);
 
 	const bodyDirty = Boolean(detail) && body !== detail?.article.body;
 	const seoDirty = Boolean(detail) && (seo.seoTitle !== detail?.article.seo.seoTitle || seo.metaDescription !== detail?.article.seo.metaDescription || seo.slug !== detail?.article.seo.slug || seo.excerpt !== detail?.article.excerpt);
@@ -545,7 +593,6 @@ export default function ArticleWorkspacePage() {
 		>
 		<div className="space-y-6">
 			<ArticleCommandBar
-				brandId={article.brandId}
 				articleId={article.id}
 				approval={article.approval.status}
 				published={detail.lifecycle.published}
@@ -556,6 +603,19 @@ export default function ArticleWorkspacePage() {
 				)}
 				onAttention={setEditorialAttention}
 			/>
+			{workspace?.destinationId && workspace.cms.externalId ? (
+				<div className="flex flex-wrap items-center gap-3 text-sm">
+					<button
+						type="button"
+						className="btn-secondary"
+						disabled={busy}
+						onClick={() => actBool('check_cms', undefined, 'Checked the CMS. Nothing was published or approved.')}
+					>
+						{pending === 'check_cms' ? 'Checking CMS…' : 'Check CMS'}
+					</button>
+					<span className="text-text-soft">Reads the live CMS status. It does not publish or approve.</span>
+				</div>
+			) : null}
 
 			<div aria-live="polite" className="sticky top-16 z-10">
 				{toast ? (

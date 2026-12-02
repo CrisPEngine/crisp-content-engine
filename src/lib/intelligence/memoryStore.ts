@@ -388,5 +388,16 @@ export function createMemoryIntelligenceStore(): IntelligenceStore {
 				(row) => row.userId === userId && (!brandBrainId || row.brandBrainId === brandBrainId),
 			);
 		},
+
+		async listArticleJobs(userId, articleId) {
+			return [...jobs.values()]
+				.filter((row) => {
+					if (row.userId !== userId) return false;
+					if (row.jobType !== 'article_generation' && row.jobType !== 'article_revision') return false;
+					const payload = row.payload as { articleId?: string; result?: { articleId?: string } };
+					return payload.articleId === articleId || payload.result?.articleId === articleId;
+				})
+				.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+		},
 	};
 }

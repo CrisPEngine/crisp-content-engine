@@ -312,6 +312,26 @@ export function createSupabaseNativeContentStore(): NativeContentStore {
 			if (error) throw new Error(error.message);
 			return (data?.document as ArticleRecord | undefined) ?? null;
 		},
+		async getArticleStatus(ownerUserId, id) {
+			const { data, error } = await db()
+				.from('articles')
+				.select('updated_at, revision_id:document->workspace->revision->>id, revision_number:document->workspace->revision->>number, generation_status:document->workspace->generation->>status, generation_stage:document->workspace->generation->>stage, revision_job_status:document->workspace->revisionJob->>status, revision_job_stage:document->workspace->revisionJob->>stage')
+				.eq('owner_user_id', ownerUserId)
+				.eq('id', id)
+				.maybeSingle();
+			if (error) throw new Error(error.message);
+			if (!data) return null;
+			const revisionNumber = data.revision_number === null || data.revision_number === undefined || data.revision_number === '' ? null : Number(data.revision_number);
+			return {
+				updatedAt: String(data.updated_at),
+				revisionId: data.revision_id ? String(data.revision_id) : null,
+				revisionNumber: revisionNumber !== null && Number.isFinite(revisionNumber) ? revisionNumber : null,
+				generationStatus: data.generation_status ? String(data.generation_status) : null,
+				generationStage: data.generation_stage ? String(data.generation_stage) : null,
+				revisionJobStatus: data.revision_job_status ? String(data.revision_job_status) : null,
+				revisionJobStage: data.revision_job_stage ? String(data.revision_job_stage) : null,
+			};
+		},
 		async listArticles(ownerUserId, brandId) {
 			let query = db().from('articles').select('document').eq('owner_user_id', ownerUserId).order('updated_at', { ascending: false });
 			if (brandId) query = query.eq('brand_id', brandId);

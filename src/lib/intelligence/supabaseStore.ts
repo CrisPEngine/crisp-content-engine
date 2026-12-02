@@ -1091,5 +1091,31 @@ export function createSupabaseIntelligenceStore(): IntelligenceStore {
 			if (error) throw new Error(error.message);
 			return (data ?? []).map(mapJob);
 		},
+
+		async listArticleJobs(userId, articleId) {
+			const columns = 'id, user_id, brand_brain_id, job_type, status, payload, reference_id, retry_count, max_retries, last_error, created_at, started_at, completed_at';
+			const listed = () =>
+				db()
+					.from('workflow_jobs')
+					.select(columns)
+					.eq('user_id', userId)
+					.in('job_type', ['article_generation', 'article_revision'])
+					.order('created_at', { ascending: false });
+			const [direct, nested] = await Promise.all([
+				listed().eq('payload->>articleId', articleId),
+				listed().eq('payload->result->>articleId', articleId),
+			]);
+			if (direct.error) throw new Error(direct.error.message);
+			if (nested.error) throw new Error(nested.error.message);
+			const seen = new Set<string>();
+			const rows = [...(direct.data ?? []), ...(nested.data ?? [])].filter((row) => {
+				const id = String(row.id);
+				if (seen.has(id)) return false;
+				seen.add(id);
+				return true;
+			});
+			rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+			return rows.map((row) => mapJob(row as Record<string, unknown>));
+		},
 	};
 }

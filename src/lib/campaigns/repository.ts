@@ -24,6 +24,9 @@ export type OpportunityRepository = {
 	getJob(userId: string, id: string): Promise<ProductionJob | null>;
 	getJobByOpportunity(userId: string, opportunityId: string): Promise<ProductionJob | null>;
 	getJobByArticle(userId: string, articleId: string): Promise<ProductionJob | null>;
+	/** Stage and status for one article. Omits the stage log and the rest of the campaign payload. */
+	getArticleJobSummary(userId: string, articleId: string): Promise<{ stage: ProductionJob['stage']; status: ProductionJob['status']; opportunityId: string } | null>;
+	getOpportunityTitle(userId: string, id: string): Promise<string | null>;
 	saveJob(userId: string, job: ProductionJob): Promise<ProductionJob>;
 };
 
@@ -314,6 +317,24 @@ export function createSupabaseOpportunityRepository(): OpportunityRepository {
 			if (error) throw new Error(error.message);
 			return data ? jobFromRow(data) : null;
 		},
+		async getArticleJobSummary(userId, articleId) {
+			const { data, error } = await db()
+				.from('content_production_jobs')
+				.select('stage, status, opportunity_id')
+				.eq('user_id', userId)
+				.eq('article_id', articleId)
+				.order('updated_at', { ascending: false })
+				.limit(1)
+				.maybeSingle();
+			if (error) throw new Error(error.message);
+			if (!data) return null;
+			return { stage: data.stage, status: data.status, opportunityId: data.opportunity_id };
+		},
+		async getOpportunityTitle(userId, id) {
+			const { data, error } = await db().from('content_opportunities').select('title').eq('user_id', userId).eq('id', id).maybeSingle();
+			if (error) throw new Error(error.message);
+			return data?.title ? String(data.title) : null;
+		},
 		async saveJob(userId, job) {
 			const { data, error } = await db().from('content_production_jobs').upsert({
 				id: job.id,
@@ -578,6 +599,17 @@ export function createMemoryOpportunityRepository(): OpportunityRepository {
 			if (!found) return null;
 			const { userId: _user, ...item } = found;
 			return item;
+		},
+		async getArticleJobSummary(userId, articleId) {
+			const found = jobs
+				.filter((item) => item.userId === userId && item.articleId === articleId)
+				.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+			if (!found) return null;
+			return { stage: found.stage, status: found.status, opportunityId: found.opportunityId };
+		},
+		async getOpportunityTitle(userId, id) {
+			const found = opportunities.find((item) => item.userId === userId && item.id === id);
+			return found?.title ?? null;
 		},
 		async saveJob(userId, job) {
 			const current = jobs.find((item) => item.userId === userId && item.id === job.id);

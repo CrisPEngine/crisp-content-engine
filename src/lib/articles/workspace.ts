@@ -79,6 +79,7 @@ import { toCanonicalArticle } from '@/lib/articles/canonical';
 import { validateForDestination } from '@/lib/destinations/contentCapabilities';
 import { providerDefinition } from '@/lib/destinations/providers';
 import { categoryFromMappings, destinationForBrand, destinationTaxonomy, DestinationError, resolveConnection } from '@/lib/destinations/service';
+import { DestinationStoreUnavailableError, getDestinationStore } from '@/lib/destinations/store';
 import type { DestinationProviderId } from '@/lib/destinations/types';
 import {
 	aspectRatioForRole,
@@ -257,48 +258,46 @@ async function launchJob(jobId: string, kind: 'generation' | 'revision'): Promis
 	});
 }
 
-async function releaseStaleJobs(ownerUserId: string, articleId: string) {
-	const jobs = await getIntelligenceStore().listJobs(ownerUserId);
+/** Marks timed-out generation and revision jobs failed. Used by the operations tick and by actions that start a job, not by the article read. */
+export async function releaseStaleArticleJobs(ownerUserId: string, articleId?: string): Promise<void> {
+	const store = getIntelligenceStore();
+	const jobs = articleId ? await store.listArticleJobs(ownerUserId, articleId) : await store.listJobs(ownerUserId);
 	for (const job of jobs) {
-		const payload = job.payload as { articleId?: string };
-		if (payload.articleId !== articleId) continue;
+		const payload = job.payload as { articleId?: string; result?: { articleId?: string } };
+		if (articleId && payload.articleId !== articleId && payload.result?.articleId !== articleId) continue;
 		if (job.jobType !== 'article_generation' && job.jobType !== 'article_revision') continue;
 		if (!articleGenerationJobIsStale(job)) continue;
 		const message = job.status === 'processing'
 			? 'The job exceeded the execution limit. Nothing partial was saved. Retry keeps this article.'
 			: 'The background worker did not start. Retry keeps this article.';
-		await getIntelligenceStore().updateJob(job.id, { status: 'failed', lastError: message, completedAt: new Date().toISOString() });
+		await store.updateJob(job.id, { status: 'failed', lastError: message, completedAt: new Date().toISOString() });
 		if (job.jobType === 'article_generation') await noteGenerationFailure(job, message);
 		else await noteRevisionFailure(job, message);
 	}
 }
 
-export async function getWorkspaceArticle(ownerUserId: string, articleId: string) {
-	await releaseStaleJobs(ownerUserId, articleId);
-	const { rememberRemotePublication } = await import('@/lib/publishing/reconcile');
-	await rememberRemotePublication(ownerUserId, articleId).catch(() => null);
-	const article = await requireArticle(ownerUserId, articleId);
-	if (article.workspace?.revision && article.body.trim() && article.workspace.generation.status === 'completed' && article.workspace.generation.stage === 'Draft saved' && !article.workspace.generation.history?.length && article.workspace.generation.jobId) {
-		article.workspace.generation.history = [{ jobId: article.workspace.generation.jobId, at: article.workspace.generation.updatedAt ?? article.workspace.revision.createdAt, message: 'The job exceeded the execution limit. Nothing partial was saved. Retry keeps this article.' }];
-		await persist(article);
-	}
-	if (article.workspace?.generation.status === 'failed' && article.workspace.generation.error && article.workspace.revision && article.body.trim()) {
-		const { recordHistoricalGeneration } = await import('@/lib/articles/generationJob');
-		if (recordHistoricalGeneration(article, article.workspace.generation.jobId, article.workspace.generation.error)) await persist(article);
-	}
-	const jobs = await getIntelligenceStore().listJobs(ownerUserId, article.brandId);
-	const job = jobs.find((item) => {
-		const payload = item.payload as ArticleGenerationJobPayload & { result?: { articleId?: string } };
-		return item.jobType === 'article_generation' && (payload.articleId === article.id || payload.result?.articleId === article.id);
-	});
-	const revisionJob = jobs.find((item) => item.jobType === 'article_revision' && (item.payload as ArticleRevisionJobPayload).articleId === article.id);
-	const gate = articleApprovalGate(article);
-	const research = article.workspace?.research;
+/**
+ * Article workspace read. It does not release jobs, call the CMS, sync taxonomy, or save the article.
+ * Pass includeTaxonomy on the page GET so the stored taxonomy is loaded with the brand, not after it.
+ */
+export async function getWorkspaceArticle(ownerUserId: string, articleId: string, options?: { includeTaxonomy?: boolean }) {
+	const loaded = await getNativeContentStore().getArticle(ownerUserId, articleId);
+	if (!loaded) throw new ArticleWorkflowError('Article not found.', 404, 'article_not_found');
+	const article = structuredClone(loaded);
+	article.workspace = ensureWorkspace(article);
+	const destinationId = article.workspace.destinationId;
+	const [jobs, brain, taxonomy] = await Promise.all([
+		getIntelligenceStore().listArticleJobs(ownerUserId, article.id),
+		getIntelligenceStore().getBrandBrainById(ownerUserId, article.brandId).catch(() => null),
+		options?.includeTaxonomy && destinationId ? articleTaxonomy(ownerUserId, article) : Promise.resolve(null),
+	]);
+	const research = article.workspace.research;
 	if (research?.sources.some((source) => !source.classification)) {
-		const brain = await requireBrand(ownerUserId, article.brandId).catch(() => null);
 		research.sources = withSourceClasses(research.sources, { brandDomain: brandDomain(brain?.identity.website) });
 	}
-	const brain = await requireBrand(ownerUserId, article.brandId).catch(() => null);
+	const job = jobs.find((item) => item.jobType === 'article_generation');
+	const revisionJob = jobs.find((item) => item.jobType === 'article_revision');
+	const gate = articleApprovalGate(article);
 	const { validatePresentation } = await import('@/lib/articles/presentationValidation');
 	const terminology = [
 		...(brain?.guardrails.termRules ?? []).filter((rule) => rule.level !== 'AVOID' && rule.level !== 'PROHIBITED').map((rule) => rule.term),
@@ -328,7 +327,32 @@ export async function getWorkspaceArticle(ownerUserId: string, articleId: string
 			? { id: job.id, status: job.status, error: job.lastError ?? null, createdAt: job.createdAt, completedAt: job.completedAt ?? null }
 			: null,
 		revisionResult: revisionJob ? ((revisionJob.payload as ArticleRevisionJobPayload).result ?? null) : null,
+		...(options?.includeTaxonomy ? { taxonomy } : {}),
 	};
+}
+
+/** Small read for polling. No CMS call, no job release, and no document body. */
+export async function getWorkspaceArticleStatus(ownerUserId: string, articleId: string) {
+	const status = await getNativeContentStore().getArticleStatus(ownerUserId, articleId);
+	if (!status) throw new ArticleWorkflowError('Article not found.', 404, 'article_not_found');
+	const jobs = await getIntelligenceStore().listArticleJobs(ownerUserId, articleId);
+	const job = jobs.find((item) => item.jobType === 'article_generation');
+	return {
+		...status,
+		job: job ? { id: job.id, status: job.status, error: job.lastError ?? null } : null,
+	};
+}
+
+/** Explicit CMS check. This is not part of the article read. It does not publish or approve. */
+export async function checkArticlePublication(ownerUserId: string, articleId: string) {
+	const article = await requireArticle(ownerUserId, articleId);
+	const workspace = ensureWorkspace(article);
+	if (!workspace.destinationId || !workspace.cms.externalId) {
+		throw new ArticleWorkflowError('This article is not linked to a CMS document.', 409, 'remote_missing');
+	}
+	const { rememberRemotePublication } = await import('@/lib/publishing/reconcile');
+	const reconciliation = await rememberRemotePublication(ownerUserId, articleId);
+	return { reconciliation };
 }
 
 export type ArticleBriefInput = {
@@ -1007,7 +1031,7 @@ export async function importPublishedArticle(ownerUserId: string, articleId: str
 }
 
 export async function startArticleGeneration(ownerUserId: string, articleId: string): Promise<{ article: ArticleRecord; jobId: string }> {
-	await releaseStaleJobs(ownerUserId, articleId);
+	await releaseStaleArticleJobs(ownerUserId, articleId);
 	const article = await requireArticle(ownerUserId, articleId);
 	const workspace = ensureWorkspace(article);
 	if (workspace.editorialBrief?.current && workspace.editorialBrief.current.status !== 'approved') {
@@ -1198,7 +1222,7 @@ export async function applyFindingFix(ownerUserId: string, articleId: string, fi
 }
 
 export async function applyAcceptedRevisions(ownerUserId: string, articleId: string): Promise<{ article: ArticleRecord; jobId: string }> {
-	await releaseStaleJobs(ownerUserId, articleId);
+	await releaseStaleArticleJobs(ownerUserId, articleId);
 	const article = await requireArticle(ownerUserId, articleId);
 	const workspace = ensureWorkspace(article);
 	assertEditable(article, 'Applying revisions');
@@ -2905,7 +2929,16 @@ export async function scheduleWorkspaceArticle(ownerUserId: string, articleId: s
 	return persist(article);
 }
 
+/** Stored destination taxonomy only. A missing taxonomy is not fetched or saved from the article read. */
 export async function articleTaxonomy(ownerUserId: string, article: ArticleRecord) {
 	if (article.ownerUserId !== ownerUserId) return null;
-	return taxonomyFor(article);
+	const destinationId = article.workspace?.destinationId;
+	if (!destinationId) return null;
+	try {
+		const rows = await getDestinationStore().list(ownerUserId, article.brandId);
+		return rows.find((item) => item.id === destinationId || item.key === destinationId)?.taxonomy ?? null;
+	} catch (error) {
+		if (error instanceof DestinationStoreUnavailableError) return null;
+		return null;
+	}
 }
