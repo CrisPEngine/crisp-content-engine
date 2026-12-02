@@ -103,7 +103,7 @@ export async function ingestLinkedInForMemory(
 		return { warning: 'No LinkedIn post id on this memory row' };
 	}
 
-	const connection = await getLinkedInConnectionByBrand(airtableBrandId);
+	const connection = await getLinkedInConnectionByBrand(airtableBrandId, userId);
 	if (!connection || isConnectionError(connection)) {
 		return { warning: 'No usable LinkedIn connection for analytics' };
 	}

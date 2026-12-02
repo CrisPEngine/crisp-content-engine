@@ -102,28 +102,31 @@ export interface LinkedInConnectionError {
 }
 
 /**
- * Get LinkedIn connection by brand_profile_id (preferred - uses brand assignment)
- * Falls back to finding appropriate connection type if no assigned connection exists
+ * Get the caller's LinkedIn connection for a brand.
+ * The brand id alone is not an authorisation: another account that knows the id must not receive this token.
  */
 export async function getLinkedInConnectionByBrand(
-	brandProfileId: string
+	brandProfileId: string,
+	ownerUserId: string,
 ): Promise<LinkedInConnectionResult | LinkedInConnectionError | null> {
+	const owner = ownerUserId?.trim();
+	if (!brandProfileId?.trim() || !owner) return null;
 	const supabase = getSupabaseService();
 
-	// First, try to fetch LinkedIn connection assigned to this brand
 	const { data: connection, error } = await supabase
 		.from('social_connections')
 		.select('*')
 		.eq('brand_profile_id', brandProfileId)
 		.eq('provider', 'linkedin')
+		.eq('user_id', owner)
 		.maybeSingle();
 
 	if (connection && !error) {
+		if (connection.user_id !== owner) return null;
 		return await processLinkedInConnection(connection, supabase);
 	}
 
-	// Fallback: If no assigned connection, fetch brand profile to determine type
-	// Then find an appropriate connection for the user
+	// Fallback: a brand with no assigned connection may use the same owner's other LinkedIn connection.
 	try {
 		const AIRTABLE_TOKEN = process.env.AIRTABLE_PAT;
 		const BASE_ID = process.env.AIRTABLE_BASE_ID;
@@ -142,7 +145,7 @@ export async function getLinkedInConnectionByBrand(
 				const brandType = brandRecord.fields?.brand_type || 'company';
 				const userId = brandRecord.fields?.user_id;
 
-				if (userId) {
+				if (typeof userId === 'string' && userId === owner) {
 					// Determine expected connection type based on brand type
 					const expectedConnectionType = brandType === 'personal' ? 'member' : 'organization';
 

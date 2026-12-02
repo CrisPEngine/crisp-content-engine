@@ -528,7 +528,7 @@ async function publishDueContent(): Promise<{
 
 			// Get LinkedIn connection by brand_profile_id (uses brand assignment)
 			console.log(`[Publish Job] Looking up LinkedIn connection for brand ${brandProfileId} (record ${record.id})`);
-			const connectionResult = await getLinkedInConnectionByBrand(brandProfileId);
+			const connectionResult = await getLinkedInConnectionByBrand(brandProfileId, userId);
 			
 			if (!connectionResult) {
 				console.error(`[Publish Job] No LinkedIn connection found for brand ${brandProfileId} (record ${record.id}, user ${userId})`);

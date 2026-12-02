@@ -15,7 +15,7 @@ export const linkedinArticlePublisher: ArticlePublisher = {
 			return { ok: false, destination: 'linkedin', error: 'airtableBrandId is required for LinkedIn publish' };
 		}
 
-		const connection = await getLinkedInConnectionByBrand(request.airtableBrandId);
+		const connection = await getLinkedInConnectionByBrand(request.airtableBrandId, request.userId);
 		if (!connection) {
 			return { ok: false, destination: 'linkedin', error: 'No LinkedIn connection for this brand' };
 		}

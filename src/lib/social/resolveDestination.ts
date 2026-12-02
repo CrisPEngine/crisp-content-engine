@@ -142,7 +142,7 @@ async function resolveLegacyDestination(
 	}
 
 	if (channel === 'linkedin') {
-		const connection = await getLinkedInConnectionByBrand(input.airtableBrandId);
+		const connection = await getLinkedInConnectionByBrand(input.airtableBrandId, input.userId);
 		if (!connection || 'error' in connection) return null;
 		console.info('[publish:resolve] legacy LinkedIn fallback', {
 			brand: input.airtableBrandId,
