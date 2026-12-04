@@ -41,6 +41,14 @@ export type PublishWorkerHeartbeat = {
 	lastProcessed: number | null;
 };
 
+/**
+ * Heartbeats are one row per worker, shared by every account.
+ * last_error can describe another account's failure, so a caller does not receive it.
+ */
+export function publishWorkerForViewer(beat: PublishWorkerHeartbeat): PublishWorkerHeartbeat {
+	return { ...beat, lastError: null };
+}
+
 export async function getPublishWorkerHeartbeats(workers: PublishWorkerId[]): Promise<PublishWorkerHeartbeat[]> {
 	const admin = getSupabaseService();
 	const { data, error } = await admin.from('publish_worker_heartbeats').select('*').in('worker', workers);

@@ -43,7 +43,7 @@ import { MONITOR_TYPES, type ResearchProjectType } from '@/lib/research/types';
 import type { AgentCredential, MarketingOpportunity } from './types';
 import { mcpBrandChannelSummary } from '@/lib/social/brandChannels';
 import { finalizeApprovalSchedule } from '@/lib/content/nativeQueueSchedule';
-import { getPublishWorkerHeartbeats, PUBLISH_CRON_STALE_AFTER_MS } from '@/lib/publish/workerHeartbeat';
+import { getPublishWorkerHeartbeats, publishWorkerForViewer, PUBLISH_CRON_STALE_AFTER_MS } from '@/lib/publish/workerHeartbeat';
 import { scanScheduledPublishHealthIssues } from '@/lib/publish/reconcileScheduledPublish';
 import { countStalePublishingJobs } from '@/lib/publish/publishJobLifecycle';
 
@@ -603,7 +603,7 @@ export async function dispatchAgentHandler(name: string, ctx: AgentContext, inpu
 					contentItemKey: job.content_item_key,
 					error: job.error_message ?? null,
 				})),
-				publishWorkers,
+				publishWorkers: publishWorkers.map(publishWorkerForViewer),
 				publishScheduleHealth: {
 					overdueWithoutJob: scheduleHealth.overdueWithoutJob,
 					stalePublishingJobs,
