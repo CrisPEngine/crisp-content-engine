@@ -13,6 +13,7 @@ import { getIntelligenceStore } from '@/lib/intelligence/actions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 /**
  * Threads publish worker (publish_jobs). Scheduled via cron-job.org (not Vercel Cron).

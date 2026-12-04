@@ -105,6 +105,9 @@ export async function fetchThreadsProfile(accessToken: string): Promise<{
 	return res.json();
 }
 
+const THREADS_READY_POLLS = 8;
+const THREADS_READY_INTERVAL_MS = 3000;
+
 export type ThreadsPublishInput = {
 	threadsUserId: string;
 	accessToken: string;
@@ -113,6 +116,12 @@ export type ThreadsPublishInput = {
 	videoUrl?: string;
 	/** When set, creates a reply container (requires threads_manage_replies). */
 	replyToId?: string;
+	/** Test hook. Production waits for a FINISHED container with the defaults below. */
+	containerPoll?: {
+		maxPolls?: number;
+		intervalMs?: number;
+		sleep?: (ms: number) => Promise<void>;
+	};
 };
 
 export async function publishThreadsPost(input: ThreadsPublishInput): Promise<{ success: boolean; postId?: string; error?: string }> {
@@ -146,6 +155,15 @@ export async function publishThreadsPost(input: ThreadsPublishInput): Promise<{ 
 	const creationId = container.id as string | undefined;
 	if (!creationId) return { success: false, error: 'No Threads container id' };
 
+	const ready = await waitForThreadsContainerReady({
+		accessToken,
+		creationId,
+		maxPolls: input.containerPoll?.maxPolls,
+		intervalMs: input.containerPoll?.intervalMs,
+		sleep: input.containerPoll?.sleep,
+	});
+	if (!ready.ok) return { success: false, error: ready.error };
+
 	const publishRes = await fetch(`${GRAPH_THREADS}/v1.0/${threadsUserId}/threads_publish`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -156,6 +174,47 @@ export async function publishThreadsPost(input: ThreadsPublishInput): Promise<{ 
 	}
 	const published = await publishRes.json();
 	return { success: true, postId: published.id };
+}
+
+async function defaultSleep(ms: number): Promise<void> {
+	await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Threads returns a creation id before the container can be published.
+ * Publishing earlier is OAuth subcode 4279009 (Media Not Found), including for text.
+ * This waits until status is FINISHED and does not call threads_publish itself.
+ */
+export async function waitForThreadsContainerReady(input: {
+	accessToken: string;
+	creationId: string;
+	maxPolls?: number;
+	intervalMs?: number;
+	sleep?: (ms: number) => Promise<void>;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+	const maxPolls = input.maxPolls ?? THREADS_READY_POLLS;
+	const intervalMs = input.intervalMs ?? THREADS_READY_INTERVAL_MS;
+	const sleep = input.sleep ?? defaultSleep;
+	let lastStatus = '';
+
+	for (let poll = 0; poll < maxPolls; poll++) {
+		if (poll > 0 && intervalMs > 0) await sleep(intervalMs);
+		const looked = await getThreadsPublishingStatus('', input.accessToken, input.creationId);
+		if (looked.error) return { ok: false, error: looked.error };
+		lastStatus = looked.status ?? '';
+		if (lastStatus === 'FINISHED') return { ok: true };
+		if (lastStatus === 'ERROR' || lastStatus === 'EXPIRED') {
+			return { ok: false, error: `Threads container ${lastStatus.toLowerCase()}. Not publishing.` };
+		}
+		if (lastStatus === 'PUBLISHED') {
+			return { ok: false, error: 'Threads container is already published. Not publishing again.' };
+		}
+	}
+
+	return {
+		ok: false,
+		error: `Threads container was not FINISHED (last status: ${lastStatus || 'unknown'}). Not publishing.`,
+	};
 }
 
 /** Publishing status lookup when supported by API version. */

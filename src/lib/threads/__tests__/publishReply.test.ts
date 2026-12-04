@@ -11,6 +11,9 @@ describe('publishThreadsPost reply_to_id', () => {
 			if (url.includes('threads_publish')) {
 				return new Response(JSON.stringify({ id: 'published-1' }), { status: 200 });
 			}
+			if (url.includes('fields=status')) {
+				return new Response(JSON.stringify({ status: 'FINISHED' }), { status: 200 });
+			}
 			return new Response(JSON.stringify({ id: 'container-1' }), { status: 200 });
 		};
 		vi.stubGlobal('fetch', fetchImpl);
@@ -23,6 +26,11 @@ describe('publishThreadsPost reply_to_id', () => {
 		});
 		expect(result.success).toBe(true);
 		expect(calls[0]?.body).toContain('reply_to_id=999');
+		expect(calls.some((call) => call.url.includes('fields=status'))).toBe(true);
+		const publishAt = calls.findIndex((call) => call.url.includes('threads_publish'));
+		const readyAt = calls.findIndex((call) => call.url.includes('fields=status'));
+		expect(readyAt).toBeGreaterThanOrEqual(0);
+		expect(publishAt).toBeGreaterThan(readyAt);
 		vi.unstubAllGlobals();
 	});
 });
